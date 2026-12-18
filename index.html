@@ -158,6 +158,18 @@
   body.walking #toast{top:130px}
   #walkHud{z-index:6;top:64px;left:50%;transform:translateX(-50%);display:none;padding:10px 16px;gap:12px;align-items:center;font-weight:800}
   #walkHud.show{display:flex}
+  #walkHud{white-space:nowrap}
+  #walkCam{background:#fff!important;color:var(--ink,#4a3b2a)!important;box-shadow:0 0 0 2px var(--accent) inset}
+  #joy{position:fixed;left:22px;bottom:28px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.3);border:3px solid rgba(255,255,255,.75);box-shadow:0 4px 14px rgba(0,0,0,.18);z-index:6;display:none;touch-action:none;user-select:none;-webkit-user-select:none}
+  #joy i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:var(--accent);box-shadow:0 3px 0 rgba(0,0,0,.18);pointer-events:none}
+  body.walking #joy{display:block}
+  body.walking #chips{display:none}
+  #fpv{position:fixed;inset:0;pointer-events:none;display:none;z-index:2}
+  body.fpv #fpv{display:block}
+  #fpv .rim{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 46%,transparent 58%,rgba(150,205,255,.16) 78%,rgba(110,175,245,.42) 100%)}
+  #fpSnout{--fur:#d9a25b;position:absolute;left:50%;bottom:-14px;width:min(40vw,230px);height:78px;transform:translate(-50%,5px);background:radial-gradient(ellipse at 50% 100%,rgba(255,255,255,.55) 0,rgba(255,255,255,.18) 45%,transparent 70%),var(--fur);border-radius:50% 50% 0 0/100% 100% 0 0;box-shadow:inset 0 6px 10px rgba(255,255,255,.25),0 -2px 12px rgba(0,0,0,.12)}
+  #fpSnout:before{content:"";position:absolute;left:50%;top:7px;width:40px;height:26px;margin-left:-20px;border-radius:50% 50% 50% 50%/45% 45% 55% 55%;background:#ffa6b8;box-shadow:inset 0 -5px 0 rgba(200,90,110,.35),inset 6px 4px 0 rgba(255,255,255,.4)}
+  body.fpv #labels .hlabel{opacity:.85}
   #walkHud button{background:var(--accent);color:#fff;border-radius:10px;padding:7px 12px;font-weight:800}
   #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:#f3e6d3;z-index:50;font-size:22px;font-weight:800;gap:10px}
   #loading .ham{font-size:64px;animation:bob .6s ease-in-out infinite alternate}
@@ -175,7 +187,9 @@
     #bottom{padding:0 6px}
     body.walking #toast{top:150px}
     .act .e{font-size:21px}
-    #walkHud{top:96px}
+    #walkHud{top:96px;padding:8px 10px;gap:8px;font-size:13px}
+    #walkHud button{padding:7px 9px;font-size:12px}
+    #joy{left:14px;bottom:20px;width:112px;height:112px}
     #guide{top:96px;font-size:13px;padding:6px 12px}
     body.guiding #toast{top:146px}
     #lvlPill .meter{width:26px}
@@ -229,10 +243,13 @@
   <button id="bGive" title="Освободить место для нового хомячка">🏡 Отдать в добрые руки</button>
 </div>
 <div id="walkHud" class="hud card">
-  <span>🌳 Прогулка: <span id="walkTime">60</span>с</span>
+  <span>⏱ <span id="walkTime">90</span>с</span>
   <span>🌻 <span id="walkGot">0</span></span>
+  <button id="walkCam">👁 Глазами хомяка</button>
   <button id="walkEnd">🏠 Домой</button>
 </div>
+<div id="joy"><i></i></div>
+<div id="fpv"><div class="rim"></div><div id="fpSnout"></div></div>
 <div id="guide" class="hud card"><span id="guideTxt"></span><small id="guideStep"></small></div>
 <div id="toast" class="hud"></div>
 <div id="bottom" class="hud">
@@ -274,7 +291,8 @@
       <li><b>Нажми на хомяка</b>, чтобы выбрать: угостить, погладить, отправить гулять.</li>
       <li><b>🌾 Насыпай корм</b> в миску и <b>💧 наливай воду</b> — хомяки сами придут поесть.</li>
       <li><b>🧹 Убирай</b> какашки (можно нажимать на них по одной).</li>
-      <li><b>🌳 Прогулка</b>: хомяк катается в шаре по комнате — нажимай на пол (или WASD), собирай семечки 🌻.</li>
+      <li><b>🌳 Прогулка</b>: хомяк катается в шаре по комнате — нажимай на пол, тяни джойстик (или WASD), собирай семечки 🌻. Кнопка <b>👁 Глазами хомяка</b> включает вид от первого лица!</li>
+      <li>В комнате есть <b>⚽ мячик с воротами</b>, <b>🎳 кегли</b>, картонная труба и шесть <b>❓ тайных мест</b> — попробуй найти все.</li>
       <li>Довольные хомяки приносят <i class="coin"></i> каждый час. Покупай игрушки, еду и новых друзей в <b>🛒 Магазине</b>.</li>
       <li>Ночью хомяки любят спать в домике 💤.</li>
       <li><b>📋 Задания</b> на день дают монетки, а <b>❤️ дружба</b> растёт, когда гладишь, угощаешь и выгуливаешь хомяка.</li>
@@ -310,7 +328,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const CAGE = { w: 10, d: 6, h: 5, base: 0.9 };
 const FLOOR_Y = 0.82; // уровень подстилки
 const IN = { minX: -4.4, maxX: 4.4, minZ: -2.45, maxZ: 2.45 };
-const ROOM = { minX: -16, maxX: 16, minZ: -8.6, maxZ: 12 };
+const ROOM = { minX: -17.1, maxX: 17.1, minZ: -8.6, maxZ: 13.1 };
 const SAVE_KEY = 'hamsterCage3d_v1';
 const MAX_HAMSTERS = 6;
 
@@ -408,8 +426,8 @@ function defaultState() {
     muted: false,
     quests: null,
     decor: { owned: ['tray_mint', 'bed_wood'], tray: 'mint', bed: 'wood' },
-    totals: { feed: 0, pet: 0, seeds: 0, walks: 0, treasure: 0, wishes: 0, poop: 0, treats: 0 },
-    xp: 0, accs: [], album: [], ach: {}, guide: 0, lastSeen: 0,
+    totals: { feed: 0, pet: 0, seeds: 0, walks: 0, treasure: 0, wishes: 0, poop: 0, treats: 0, goals: 0, pins: 0 },
+    xp: 0, accs: [], album: [], ach: {}, guide: 0, lastSeen: 0, found: {}, fpv: false,
   };
 }
 let state;
@@ -764,6 +782,149 @@ function updateFairy(t, night) {
   const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 0.45, 12), M(0xfffaf2)); pot.position.set(0, 0.28, -1.4); g.add(pot);
   const cactus = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), M(0x4f9e58)); cactus.scale.y = 1.6; cactus.position.set(0, 0.85, -1.4); g.add(cactus);
   [[0.2, 0xe76f51], [0.62, 0x2a9d8f], [1.0, 0xe9c46a]].forEach(([z, c], i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.9 + i * 0.12, 0.3), M(c)); b.position.set(0, 0.5 + i * 0.06, z); g.add(b); });
+}
+
+// ============ room v3: закрытая комната, мебель, игровой уголок ============
+const mk = (geo, mat, x, y, z, parent = room, sh = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (sh) { m.castShadow = true; m.receiveShadow = true; } parent.add(m); return m; };
+const bx = (w, h, d, mat, x, y, z, parent, sh) => mk(new THREE.BoxGeometry(w, h, d), mat, x, y, z, parent, sh);
+const cyl = (r1, r2, h, mat, x, y, z, parent, seg = 16, sh) => mk(new THREE.CylinderGeometry(r1, r2, h, seg), mat, x, y, z, parent, sh);
+const ceilM = new THREE.MeshLambertMaterial({ color: 0xfffaf2, emissive: 0xfff3e0, emissiveIntensity: 0.25 });
+const screenM = new THREE.MeshBasicMaterial({ color: 0x9fd8ff });
+const ceilGlowM = new THREE.MeshStandardMaterial({ color: 0xfff6dc, emissive: 0xffd9a0, emissiveIntensity: 0.2, roughness: 0.6 });
+{
+  // стены, которых раньше не было (видны только изнутри — снаружи камера смотрит сквозь них)
+  const right = new THREE.Mesh(new THREE.PlaneGeometry(24, 16), wallM); right.rotation.y = -Math.PI / 2; right.position.set(18, 8, 2); right.receiveShadow = true; room.add(right);
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(36, 16), wallM); front.rotation.y = Math.PI; front.position.set(0, 8, 14); room.add(front);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(36, 24), ceilM); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, 16, 2); room.add(ceil);
+  const skirt = M(0xfffaf2);
+  bx(0.15, 0.5, 24, skirt, 17.95, 0.25, 2, room, false); bx(36, 0.5, 0.15, skirt, 0, 0.25, 13.95, room, false);
+  // люстра
+  const lg = new THREE.Group(); lg.position.set(0, 16, 1); room.add(lg); room.userData.ceilLamp = lg;
+  cyl(0.03, 0.03, 2.4, M(0x5a4a3c), 0, -1.2, 0, lg, 6, false);
+  const sh = new THREE.Mesh(new THREE.SphereGeometry(1.5, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xffe2b0, roughness: 0.8, side: THREE.DoubleSide })); sh.position.y = -3.4; lg.add(sh);
+  mk(new THREE.SphereGeometry(0.42, 14, 10), ceilGlowM, 0, -3.1, 0, lg, false);
+}
+// --- диван у левой стены (под ним можно проехать) ---
+{
+  const g = new THREE.Group(); g.position.set(-16, 0, 1.2); room.add(g);
+  const fab = M(0x7fa8c9, { roughness: 1 }), fab2 = M(0x93b9d8, { roughness: 1 }), wood = M(0x7a5a3c);
+  bx(3.5, 0.5, 8.8, fab, 0, 2.25, 0, g);                       // основание
+  bx(3.4, 0.06, 8.7, new THREE.MeshLambertMaterial({ color: 0x3d3129 }), 0, 1.98, 0, g, false); // тёмное днище
+  bx(2.9, 0.75, 4.0, fab2, 0.25, 2.85, -2.1, g); bx(2.9, 0.75, 4.0, fab2, 0.25, 2.85, 2.1, g); // сиденья
+  bx(0.8, 3.0, 8.8, fab, -1.35, 4.0, 0, g);                    // спинка
+  bx(0.75, 2.3, 3.9, fab2, -0.75, 4.25, -2.1, g).rotation.z = -0.12; bx(0.75, 2.3, 3.9, fab2, -0.75, 4.25, 2.1, g).rotation.z = -0.12;
+  bx(3.5, 1.6, 0.8, fab, 0, 3.3, -4.4, g); bx(3.5, 1.6, 0.8, fab, 0, 3.3, 4.4, g); // подлокотники
+  [[-1.4, -4.2], [1.4, -4.2], [-1.4, 4.2], [1.4, 4.2]].forEach(([x, z]) => cyl(0.2, 0.14, 2.0, wood, x, 1.0, z, g, 10));
+  const pil = mk(new THREE.SphereGeometry(0.9, 14, 10), M(0xffd166, { roughness: 1 }), 0.3, 3.75, -3.2, g); pil.scale.set(0.5, 0.9, 1); pil.rotation.z = -0.5;
+  const pil2 = mk(new THREE.SphereGeometry(0.85, 14, 10), M(0xef8a7a, { roughness: 1 }), 0.3, 3.7, 3.3, g); pil2.scale.set(0.5, 0.9, 1); pil2.rotation.z = -0.4;
+  // под диваном: забытый носок и клубок пыли
+  const sock = mk(new THREE.CapsuleGeometry(0.28, 1.0, 4, 8), M(0xf497da, { roughness: 1 }), -0.9, 0.28, 2.6, g); sock.rotation.set(Math.PI / 2, 0, 0.6);
+  mk(new THREE.IcosahedronGeometry(0.3, 1), M(0xb8b0a8, { roughness: 1 }), -1.0, 0.3, -2.4, g);
+}
+// --- письменный стол и табурет у правой стены ---
+{
+  const g = new THREE.Group(); g.position.set(15.4, 0, -2.2); room.add(g);
+  const wood = M(0xc59a6d, { roughness: 0.6 }), dark = M(0x6b4a34);
+  bx(4.6, 0.35, 8.2, wood, 0, 6.8, 0, g);
+  [[-2.0, -3.8], [2.0, -3.8], [-2.0, 3.8], [2.0, 3.8]].forEach(([x, z]) => bx(0.32, 6.65, 0.32, dark, x, 3.32, z, g));
+  bx(1.6, 1.6, 2.6, wood, 0.6, 5.85, 2.5, g); bx(0.08, 0.5, 1.2, dark, -0.22, 5.9, 2.5, g, false); // ящик
+  // ноутбук
+  bx(1.9, 0.1, 2.6, M(0xd9dde2, { metalness: 0.6, roughness: 0.35 }), -0.2, 7.03, -0.8, g);
+  const lid = bx(0.1, 1.7, 2.6, M(0xd9dde2, { metalness: 0.6, roughness: 0.35 }), 0.85, 7.85, -0.8, g); lid.rotation.z = -0.2;
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.45), screenM); scr.rotation.y = -Math.PI / 2; scr.rotation.x = 0; scr.position.set(0.78, 7.86, -0.8); scr.rotation.z = 0; g.add(scr);
+  // кружка, карандаши, лампа
+  cyl(0.3, 0.26, 0.6, M(0xef476f, { roughness: 0.4 }), -0.9, 7.28, 1.3, g, 14);
+  cyl(0.26, 0.26, 0.7, M(0x3a86ff, { roughness: 0.5 }), 1.2, 7.33, -3.2, g, 12);
+  [0xffd166, 0xef476f, 0x06d6a0].forEach((c, i) => { const p = cyl(0.045, 0.045, 1.1, M(c), 1.2 + (i - 1) * 0.1, 7.75, -3.2 + (i - 1) * 0.07, g, 6, false); p.rotation.z = (i - 1) * 0.18; });
+  cyl(0.5, 0.55, 0.12, dark, 1.0, 7.04, 3.2, g, 16); const arm = cyl(0.06, 0.06, 2.2, dark, 0.7, 8.0, 3.2, g, 6); arm.rotation.z = 0.3;
+  const hd = mk(new THREE.ConeGeometry(0.6, 0.8, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0x2a9d8f, side: THREE.DoubleSide, roughness: 0.5 }), 0.1, 8.9, 3.2, g); hd.rotation.z = 0.9;
+  // табурет
+  const st = new THREE.Group(); st.position.set(-3.6, 0, 0.4); g.add(st);
+  cyl(1.15, 1.15, 0.3, M(0xf2a65a, { roughness: 1 }), 0, 4.0, 0, st, 20);
+  [[0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]].forEach(([x, z]) => { const l = cyl(0.11, 0.09, 3.9, dark, x, 1.95, z, st, 8); l.rotation.set(z * 0.07, 0, -x * 0.07); });
+  // окно над столом
+  const wg = new THREE.Group(); wg.position.set(2.53, 10.6, 0.2); wg.rotation.y = -Math.PI / 2; g.add(wg); room.userData.rightWin = wg;
+  wg.add(new THREE.Mesh(new THREE.PlaneGeometry(5, 3.5), new THREE.MeshBasicMaterial({ map: winTex })));
+  const fm = M(0xffffff, { roughness: 0.5 });
+  [[0, 1.85, 5.5, 0.25], [0, -1.85, 5.5, 0.25], [-2.62, 0, 0.25, 3.9], [2.62, 0, 0.25, 3.9], [0, 0, 0.15, 3.5]].forEach(([x, y, w, h]) => bx(w, h, 0.18, fm, x, y, 0.05, wg, false));
+  bx(5.8, 0.18, 0.6, fm, 0, -2.05, 0.28, wg, false);
+}
+// --- передняя стена: дверь, коврик, комод, плакат ---
+{
+  const g = new THREE.Group(); g.position.set(0, 0, 13.95); g.rotation.y = Math.PI; room.add(g); // локальный +x = мировой −x
+  const doorTex = canvasTex(128, 256, (x, w, h) => { x.fillStyle = '#f3ead9'; x.fillRect(0, 0, w, h); x.strokeStyle = '#d9cbb4'; x.lineWidth = 5; x.strokeRect(16, 16, w - 32, 100); x.strokeRect(16, 132, w - 32, 108); });
+  const DX = 9; // дверь в мире на x = −9
+  const fd = new THREE.Group(); g.add(fd); room.userData.frontDecor = fd; // прячем, когда камера снаружи комнаты
+  mk(new THREE.BoxGeometry(4.2, 9.6, 0.12), new THREE.MeshStandardMaterial({ map: doorTex, roughness: 0.6 }), DX, 4.8, 0.06, fd, false);
+  const fr = M(0xfffaf2); bx(0.35, 9.9, 0.22, fr, DX - 2.27, 4.95, 0.08, fd, false); bx(0.35, 9.9, 0.22, fr, DX + 2.27, 4.95, 0.08, fd, false); bx(4.9, 0.35, 0.22, fr, DX, 9.95, 0.08, fd, false);
+  mk(new THREE.SphereGeometry(0.2, 12, 10), M(0xffc83d, { metalness: 0.8, roughness: 0.25 }), DX + 1.6, 4.6, 0.3, fd, false);
+  const matTex = canvasTex(128, 64, (x, w, h) => { x.fillStyle = '#c98a5a'; x.fillRect(0, 0, w, h); x.fillStyle = '#b3703f'; for (let i = 0; i < 16; i++) x.fillRect(i * 8, 0, 3, h); x.strokeStyle = '#fff3df'; x.lineWidth = 4; x.strokeRect(8, 8, w - 16, h - 16); });
+  const mat = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.2), new THREE.MeshLambertMaterial({ map: matTex })); mat.rotation.x = -Math.PI / 2; mat.position.set(DX, 0.02, 1.7); mat.receiveShadow = true; g.add(mat);
+  // комод (в мире x ≈ 13)
+  const CX = -13, wood = M(0xb98a5e, { roughness: 0.6 });
+  bx(5, 4.2, 2, wood, CX, 2.3, 1.05, g); bx(5.3, 0.2, 2.2, M(0x8a6242), CX, 4.5, 1.05, g);
+  [[-1.25, 3.3], [1.25, 3.3], [-1.25, 1.5], [1.25, 1.5]].forEach(([x, y]) => { bx(2.2, 1.5, 0.08, M(0xcfa276, { roughness: 0.6 }), CX + x, y, 2.08, g, false); mk(new THREE.SphereGeometry(0.12, 8, 6), M(0xffc83d, { metalness: 0.8, roughness: 0.3 }), CX + x, y, 2.18, g, false); });
+  [[-2.2, 0.3], [2.2, 0.3], [-2.2, 1.8], [2.2, 1.8]].forEach(([x, z]) => bx(0.3, 0.25, 0.3, M(0x6b4a34), CX + x, 0.12, z, g, false));
+  cyl(0.5, 0.35, 1.1, M(0x9ad1c2, { roughness: 0.4 }), CX - 1.3, 5.15, 1.0, g, 16); // ваза
+  [0xff6b9d, 0xffd166, 0xff9f43].forEach((c, i) => { cyl(0.03, 0.03, 1.3, M(0x58b368), CX - 1.3 + (i - 1) * 0.2, 6.2, 1.0, g, 5, false); mk(new THREE.SphereGeometry(0.22, 10, 8), M(c), CX - 1.3 + (i - 1) * 0.3, 6.95, 1.0, g, false); });
+  // плакат с семечками
+  const pt = canvasTex(192, 256, (x, w, h) => { x.fillStyle = '#fff6e0'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffd166'; x.beginPath(); x.arc(96, 104, 62, 0, 7); x.fill(); x.fillStyle = '#7a4a22'; x.beginPath(); x.arc(96, 104, 30, 0, 7); x.fill(); x.fillStyle = '#58b368'; x.fillRect(90, 160, 12, 80); x.fillStyle = '#ef476f'; x.font = 'bold 30px sans-serif'; x.textAlign = 'center'; x.fillText('♥', 96, 34); });
+  mk(new THREE.BoxGeometry(3.3, 4.3, 0.1), M(0x8a5a3c), 1, 8.6, 0.05, fd, false);
+  const pm = new THREE.Mesh(new THREE.PlaneGeometry(3, 4), new THREE.MeshLambertMaterial({ map: pt })); pm.position.set(1, 8.6, 0.12); fd.add(pm);
+}
+// --- мышиная норка в плинтусе ---
+{
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.7, 20, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0x1a1210 })); hole.position.set(-8, 0, -9.86); room.add(hole);
+  const arch = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.07, 6, 20, Math.PI), M(0xfffaf2)); arch.position.set(-8, 0, -9.85); room.add(arch);
+  const sign = bx(0.9, 0.45, 0.05, M(0xffd166), -8, 1.2, -9.84, room, false); sign.rotation.z = 0.08;
+}
+// --- картонная труба-тоннель ---
+const TUBE = { x: 7.5, z: 8.4, len: 5, r: 1.38 };
+{
+  const cardTex = canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#c9a070'; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(120,80,40,.25)'; for (let i = 0; i < 60; i++) { x.beginPath(); x.moveTo(i * 4.3, 0); x.lineTo(i * 4.3 + rand(-1, 1), h); x.stroke(); } x.fillStyle = 'rgba(239,71,111,.85)'; x.font = 'bold 23px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.translate(w / 2, h / 2); x.rotate(Math.PI / 2); x.fillText('ХОМЯК-ЭКСПРЕСС', 0, 0); });
+  cardTex.wrapS = THREE.RepeatWrapping; cardTex.offset.x = 0.5;
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(TUBE.r, TUBE.r, TUBE.len, 28, 1, true), new THREE.MeshStandardMaterial({ map: cardTex, roughness: 0.95, side: THREE.DoubleSide }));
+  tube.rotation.z = Math.PI / 2; tube.position.set(TUBE.x, TUBE.r, TUBE.z); tube.castShadow = true; tube.receiveShadow = true; room.add(tube);
+  [-1, 1].forEach(s => { const ring = new THREE.Mesh(new THREE.TorusGeometry(TUBE.r, 0.06, 6, 28), M(0xa67c4e)); ring.rotation.y = Math.PI / 2; ring.position.set(TUBE.x + s * TUBE.len / 2, TUBE.r, TUBE.z); room.add(ring); });
+}
+// --- ворота и игрушечный мячик ---
+const GOAL = { x: 0, z: 12.55, hw: 1.7 };
+const toyBall = { r: 0.55, home: V(3, 0.55, 10), vel: V(0, 0, 0), mesh: null, cool: 0 };
+{
+  const pm = M(0xffffff, { roughness: 0.4 });
+  cyl(0.1, 0.1, 2.4, pm, GOAL.x - GOAL.hw - 0.1, 1.2, 12.0, room, 8); cyl(0.1, 0.1, 2.4, pm, GOAL.x + GOAL.hw + 0.1, 1.2, 12.0, room, 8);
+  const bar = cyl(0.1, 0.1, GOAL.hw * 2 + 0.4, pm, GOAL.x, 2.4, 12.0, room, 8); bar.rotation.z = Math.PI / 2;
+  const netTex = canvasTex(64, 64, (x, w, h) => { x.clearRect(0, 0, w, h); x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = 3; for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * 16, 0); x.lineTo(i * 16, h); x.stroke(); x.beginPath(); x.moveTo(0, i * 16); x.lineTo(w, i * 16); x.stroke(); } }, [4, 3]);
+  const nm = new THREE.MeshBasicMaterial({ map: netTex, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(GOAL.hw * 2 + 0.4, 2.4), nm); back.position.set(GOAL.x, 1.2, 13.3); room.add(back);
+  [-1, 1].forEach(s => { const side = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2.4), nm); side.rotation.y = Math.PI / 2; side.position.set(GOAL.x + s * (GOAL.hw + 0.1), 1.2, 12.65); room.add(side); });
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(GOAL.hw * 2 + 0.4, 1.3), nm); top.rotation.x = Math.PI / 2; top.position.set(GOAL.x, 2.4, 12.65); room.add(top);
+  const ballTex = canvasTex(128, 64, (x, w, h) => { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); const cols = ['#ef476f', '#3a86ff', '#ffd166', '#06d6a0']; for (let i = 0; i < 8; i++) { x.fillStyle = cols[i % 4]; x.beginPath(); x.arc(8 + i * 16, i % 2 ? 20 : 44, 9, 0, 7); x.fill(); } });
+  toyBall.mesh = mk(new THREE.SphereGeometry(toyBall.r, 20, 14), new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.35 }), toyBall.home.x, toyBall.r, toyBall.home.z, room);
+}
+// --- кегли ---
+const pins = [];
+{
+  const body = new THREE.LatheGeometry([[0, 0], [0.2, 0], [0.24, 0.35], [0.15, 0.75], [0.1, 0.95], [0.16, 1.15], [0.1, 1.32], [0, 1.36]].map(([x, y]) => new THREE.Vector2(x, y)), 14);
+  const pinTex = canvasTex(32, 64, (x, w, h) => { x.fillStyle = '#fffdf7'; x.fillRect(0, 0, w, h); x.fillStyle = '#ef476f'; x.fillRect(0, 14, w, 5); x.fillRect(0, 22, w, 3); });
+  const pm = new THREE.MeshStandardMaterial({ map: pinTex, roughness: 0.35 });
+  [[0, 0], [-0.45, 0.75], [0.45, 0.75], [-0.9, 1.5], [0, 1.5], [0.9, 1.5]].forEach(([x, z]) => {
+    const g = new THREE.Group(); g.position.set(-5.5 + x, 0, 9.6 + z); const m = new THREE.Mesh(body, pm); m.castShadow = true; g.add(m); room.add(g);
+    pins.push({ g, home: g.position.clone(), down: false, t: 0, ax: 0, az: 0 });
+  });
+}
+// --- тайные места (значки «?» видны только на прогулке) ---
+const SECRETS = [
+  { id: 'sofa',   name: 'Поддиванье',        x: -16.2, z: 1.2,  y: 1.3 },
+  { id: 'desk',   name: 'Пещера под столом', x: 15.6,  z: -2.2, y: 2.2 },
+  { id: 'tube',   name: 'Хомяк-экспресс',    x: TUBE.x, z: TUBE.z, y: 3.4 },
+  { id: 'hole',   name: 'Мышиная норка',     x: -8,    z: -8.5, y: 2.2 },
+  { id: 'plant',  name: 'Джунгли за цветком', x: -16.5, z: -8.2, y: 2.2 },
+  { id: 'door',   name: 'Большая дверь',     x: -9,    z: 12.4, y: 2.4 },
+];
+{
+  const qt = canvasTex(64, 64, (x, w, h) => { x.clearRect(0, 0, w, h); x.fillStyle = '#ff9f43'; x.beginPath(); x.arc(32, 32, 28, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = 'bold 44px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('?', 32, 35); });
+  SECRETS.forEach(s => { s.mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: qt, transparent: true, depthWrite: false })); s.mark.scale.setScalar(0.9); s.mark.position.set(s.x, s.y, s.z); s.mark.visible = false; room.add(s.mark); });
 }
 
 // ============ cage ============
@@ -1339,7 +1500,7 @@ class Hamster {
   animate(dt) {
     const m = this.m, t = (this.phase += dt);
     this.root.position.copy(this.pos);
-    this.root.rotation.y = this.heading;
+    this.root.rotation.set(0, this.heading, 0); // целиком: после attach() в углах Эйлера остаётся мусор
     const gk = this.growth();
     this.root.scale.setScalar(lerp(0.62, 0.92, gk) * (this.outside ? 0.82 : 1));
     m.head.scale.setScalar(lerp(1.22, 1, gk));
@@ -1475,6 +1636,8 @@ function sfx(name) {
     case 'level': [523, 659, 784, 1047].forEach((f, i) => tone(ac, { f0: f, t: 0.16, type: 'triangle', vol: 0.09, delay: i * 0.09 })); tone(ac, { f0: 1319, t: 0.4, type: 'triangle', vol: 0.08, delay: 0.38 }); break;
     case 'wish': tone(ac, { f0: 880, f1: 1320, t: 0.14, vol: 0.08 }); tone(ac, { f0: 1320, f1: 1760, t: 0.2, vol: 0.07, delay: 0.12 }); break;
     case 'sparkle': [1568, 2093, 2637].forEach((f, i) => tone(ac, { f0: f, t: 0.1, vol: 0.04, delay: i * 0.05 })); break;
+    case 'kick': tone(ac, { f0: 190, f1: 70, t: 0.13, type: 'triangle', vol: 0.16 }); break;
+    case 'pin': noise(ac, { t: 0.05, vol: 0.2, freq: 1800, q: 4 }); tone(ac, { f0: 620, f1: 380, t: 0.08, type: 'square', vol: 0.04 }); break;
     case 'morning': tone(ac, { f0: 523, t: 0.2, vol: 0.06 }); tone(ac, { f0: 659, t: 0.2, vol: 0.06, delay: 0.15 }); tone(ac, { f0: 784, t: 0.4, vol: 0.06, delay: 0.3 }); break;
   }
 }
@@ -1641,6 +1804,9 @@ const ACHS = [
   { id: 'tre25',   e: '💎', name: 'Сокровищница',        desc: 'Забрать 25 кладов',               get: () => state.totals.treasure, goal: 25,  reward: 60 },
   { id: 'wish5',   e: '💭', name: 'Исполнитель желаний', desc: 'Исполнить 5 желаний',             get: () => state.totals.wishes,   goal: 5,   reward: 25 },
   { id: 'wish25',  e: '🧞', name: 'Добрый волшебник',    desc: 'Исполнить 25 желаний',            get: () => state.totals.wishes,   goal: 25,  reward: 70 },
+  { id: 'goal10',  e: '⚽', name: 'Футболист',           desc: 'Забить 10 голов на прогулках',    get: () => state.totals.goals,    goal: 10,  reward: 30 },
+  { id: 'pins30',  e: '🎳', name: 'Кегельбан',           desc: 'Сбить 30 кеглей',                 get: () => state.totals.pins,     goal: 30,  reward: 25 },
+  { id: 'secrets', e: '🗺️', name: 'Следопыт',            desc: 'Найти все тайные места комнаты',  get: () => Object.keys(state.found).length, goal: 6, reward: 60 },
   { id: 'toys4',   e: '🎡', name: 'Игротека',            desc: 'Собрать 4 игрушки в клетке',      get: () => state.toys.length,     goal: 4,   reward: 25 },
   { id: 'toys7',   e: '🎢', name: 'Парк развлечений',    desc: 'Собрать все 7 игрушек',           get: () => state.toys.length,     goal: 7,   reward: 60 },
   { id: 'ham4',    e: '🐹', name: 'Большая семья',       desc: 'Завести 4 хомячков',              get: () => state.hamsters.length, goal: 4,   reward: 30 },
@@ -1820,6 +1986,8 @@ const QUESTS = {
   poop:  { e: '🧹', text: 'Убрать какашки', goal: 4, reward: 10 },
   seeds: { e: '🌻', text: 'Собрать семечки на прогулке', goal: 8, reward: 15 },
   walk:  { e: '🌳', text: 'Сводить хомяка на прогулку', goal: 1, reward: 8 },
+  goal:  { e: '⚽', text: 'Забить гол на прогулке', goal: 2, reward: 12 },
+  pins:  { e: '🎳', text: 'Сбить кегли на прогулке', goal: 6, reward: 10 },
 };
 function ensureQuests() {
   const qDay = state.minutes < 480 ? state.day - 1 : state.day; // задания меняются в 8:00, а не в полночь
@@ -1873,7 +2041,7 @@ $('#questsClose').onclick = () => $('#quests').classList.remove('show');
 $('#quests').addEventListener('pointerdown', e => { if (e.target.id === 'quests') $('#quests').classList.remove('show'); });
 
 // ============ walk mode ============
-const walk = { on: false, h: null, time: 0, got: 0, target: null, ball: null, seeds: [], keys: {} };
+const walk = { on: false, h: null, time: 0, got: 0, target: null, ball: null, seeds: [], keys: {}, fp: false, yaw: Math.PI, pitch: 0, bob: 0, joy: { x: 0, y: 0 } };
 const BALL_R = 0.8;
 const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 32, 20), new THREE.MeshPhysicalMaterial({ color: 0xbde0fe, transparent: true, opacity: 0.32, roughness: 0.05, metalness: 0, clearcoat: 1, depthWrite: false }));
 const ballLines = new THREE.Mesh(new THREE.TorusGeometry(BALL_R, 0.025, 6, 40), M(0x74c0fc));
@@ -1888,8 +2056,17 @@ const goldMat = M(0xffc83d, { metalness: 0.8, roughness: 0.25, emissive: 0x7a4b0
 const glowMat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.55, depthWrite: false });
 const glowGold = new THREE.MeshBasicMaterial({ color: 0xffb703, transparent: true, opacity: 0.8, depthWrite: false });
 // препятствия на прогулке: прямоугольники [cx, cz, halfX, halfZ] и круги [x, z, r]
-const RECTS = [[0, 0, CAGE.w / 2 + 0.15, CAGE.d / 2 + 0.15], [12.75, -9.2, 3.25, 0.8], [-11.45, 6.2, 1.0, 0.8]];
-const CIRCLES = [[-14.5, -7, 1.1], [-12.5, -6, 0.95], [12.5, 5.5, 1.6]];
+const RECTS = [
+  [0, 0, CAGE.w / 2 + 0.15, CAGE.d / 2 + 0.15], [12.75, -9.2, 3.25, 0.8], [-11.45, 6.2, 1.0, 0.8],
+  [13, 12.95, 2.5, 1.05],                                                                     // комод
+  [TUBE.x, TUBE.z - TUBE.r - 0.05, TUBE.len / 2, 0.1], [TUBE.x, TUBE.z + TUBE.r + 0.05, TUBE.len / 2, 0.1], // стенки трубы
+  [GOAL.x - GOAL.hw - 0.1, 12.7, 0.08, 0.7], [GOAL.x + GOAL.hw + 0.1, 12.7, 0.08, 0.7],        // стойки ворот
+];
+const CIRCLES = [
+  [-14.5, -7, 1.1], [-12.5, -6, 0.95], [12.5, 5.5, 1.6],
+  [-17.4, -3.0, 0.25], [-14.6, -3.0, 0.25], [-17.4, 5.4, 0.25], [-14.6, 5.4, 0.25],             // ножки дивана
+  [13.4, -6.0, 0.25], [17.4, -6.0, 0.25], [13.4, 1.6, 0.25], [17.4, 1.6, 0.25], [11.8, -1.8, 1.2], // стол и табурет
+];
 function pushOut(p, r) {
   for (const [cx, cz, hx0, hz0] of RECTS) {
     const hx = hx0 + r, hz = hz0 + r, dx = p.x - cx, dz = p.z - cz;
@@ -1904,19 +2081,94 @@ function pushOut(p, r) {
   p.x = clamp(p.x, ROOM.minX, ROOM.maxX); p.z = clamp(p.z, ROOM.minZ, ROOM.maxZ);
   return p;
 }
-function spawnSeed() {
+function freeSpot(r, ok) {
   const p = V(0, 0, 0);
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 60; i++) {
     p.set(rand(ROOM.minX + 1, ROOM.maxX - 1), 0, rand(ROOM.minZ + 1, ROOM.maxZ - 1));
-    const q = pushOut(p.clone(), 0.9); if (q.distanceTo(p) < 1e-3 && Math.hypot(p.x - ballGrp.position.x, p.z - ballGrp.position.z) > 3) break;
+    const q = pushOut(p.clone(), r); if (q.distanceTo(p) < 1e-3 && (!ok || ok(p))) break;
   }
-  const gold = Math.random() < 0.12;
+  return p;
+}
+function spawnSeed(at) {
+  const p = at || freeSpot(0.9, p => Math.hypot(p.x - ballGrp.position.x, p.z - ballGrp.position.z) > 3);
+  const gold = Math.random() < (at ? 0.35 : 0.12);
   const g = new THREE.Group(); g.position.copy(p);
   const s = new THREE.Mesh(seedGeo, gold ? goldMat : seedMat); s.scale.set(0.75, 0.45, 1.35).multiplyScalar(gold ? 1.4 : 1); s.position.y = 0.35; s.castShadow = true; g.add(s);
   const glow = new THREE.Mesh(new THREE.CircleGeometry(gold ? 0.6 : 0.45, 20), gold ? glowGold : glowMat); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.02; g.add(glow);
   g.userData.seed = s; g.userData.gold = gold; scene.add(g); walk.seeds.push(g);
 }
+// ---- игрушки комнаты: мячик с воротами и кегли ----
+function resetToyBall(random) {
+  const b = toyBall, p = random ? freeSpot(b.r + 0.3, p => p.z > 3.8 && p.z < 10.5 && Math.abs(p.x) < 12 && Math.hypot(p.x - ballGrp.position.x, p.z - ballGrp.position.z) > 2.5) : b.home;
+  b.mesh.position.set(p.x, b.r, p.z); b.vel.set(0, 0, 0); b.cool = 0; b.mesh.visible = true;
+  if (random) burst(V(p.x, 0.6, p.z), 0xffffff, 10, { up: 2, spread: 1.4, size: 0.05 });
+}
+function resetPins() { pins.forEach(p => { p.down = false; p.t = 0; p.g.position.copy(p.home); p.g.quaternion.identity(); }); }
+const pinAxis = new THREE.Vector3();
+function updateRoomToys(dt) {
+  const b = toyBall, m = b.mesh, p = m.position, bp = ballGrp.position;
+  if (walk.on && b.cool <= 0) {
+    const dx = p.x - bp.x, dz = p.z - bp.z, d = Math.hypot(dx, dz), min = BALL_R + b.r;
+    if (d < min && d > 1e-4) { p.x = bp.x + dx / d * min; p.z = bp.z + dz / d * min; b.vel.set(dx / d * 5.4, 0, dz / d * 5.4); sfx('kick'); }
+  }
+  const sp = b.vel.length();
+  if (sp > 0.03) {
+    const want = V(p.x + b.vel.x * dt, 0, p.z + b.vel.z * dt), np = pushOut(want.clone(), b.r);
+    if (Math.abs(np.x - want.x) > 1e-4) b.vel.x *= -0.6; if (Math.abs(np.z - want.z) > 1e-4) b.vel.z *= -0.6;
+    m.rotateOnWorldAxis(pinAxis.set(b.vel.z, 0, -b.vel.x).normalize(), sp * dt / b.r);
+    p.x = np.x; p.z = np.z; b.vel.multiplyScalar(Math.exp(-1.15 * dt));
+  }
+  if (b.cool > 0) { b.cool -= dt; if (b.cool <= 0) resetToyBall(true); }
+  else if (walk.on && Math.abs(p.x - GOAL.x) < GOAL.hw - 0.25 && p.z > 12.3) {
+    b.cool = 1.3; b.vel.set(0, 0, 0); state.totals.goals++; quest('goal'); sfx('level');
+    for (let i = 0; i < 4; i++) burst(V(GOAL.x + rand(-1.5, 1.5), rand(1, 2.4), 12.4), [0xef476f, 0xffd166, 0x06d6a0, 0x3a86ff][i], 10, { up: 3.5, spread: 2.5, size: 0.06 });
+    addCoins(2, V(GOAL.x, 2.6, 12.4)); addXp(2); toast('⚽ ГО-О-ОЛ! +2 <i class="coin"></i>');
+  }
+  for (const pin of pins) {
+    if (pin.down) { if (pin.t < 1) { pin.t = Math.min(1, pin.t + dt * 3.2); const e = 1 - (1 - pin.t) ** 2; pin.g.quaternion.setFromAxisAngle(pinAxis.set(pin.az, 0, -pin.ax), e * 1.5); pin.g.position.set(pin.home.x + pin.ax * e * 0.55, 0.12 * e, pin.home.z + pin.az * e * 0.55); } continue; }
+    if (!walk.on) continue;
+    let hx = 0, hz = 0, hit = false;
+    const d1 = Math.hypot(pin.home.x - bp.x, pin.home.z - bp.z);
+    if (d1 < BALL_R + 0.24) { hit = true; hx = (pin.home.x - bp.x) / (d1 || 1); hz = (pin.home.z - bp.z) / (d1 || 1); }
+    else { const d2 = Math.hypot(pin.home.x - p.x, pin.home.z - p.z); if (d2 < b.r + 0.24 && sp > 0.6) { hit = true; hx = (pin.home.x - p.x) / (d2 || 1); hz = (pin.home.z - p.z) / (d2 || 1); } }
+    if (!hit) continue;
+    pin.down = true; pin.t = 0; pin.ax = hx; pin.az = hz; state.totals.pins++; quest('pins'); sfx('pin');
+    addCoins(1, V(pin.home.x, 1.6, pin.home.z));
+    if (pins.every(q => q.down)) { addCoins(4); addXp(3); toast('🎳 Страйк! Все кегли сбиты, бонус +4 <i class="coin"></i>'); sfx('level'); }
+  }
+}
+function updateSecrets(dt) {
+  const t = performance.now() / 400, bp = ballGrp.position;
+  SECRETS.forEach((s, i) => {
+    const found = !!state.found[s.id];
+    s.mark.visible = walk.on && !found; if (!walk.on || found) return;
+    s.mark.position.y = s.y + Math.sin(t + i) * 0.12;
+    if (Math.hypot(bp.x - s.x, bp.z - s.z) > 1.5) return;
+    state.found[s.id] = 1; const n = Object.keys(state.found).length;
+    burst(V(s.x, 1.2, s.z), 0xff9f43, 18, { up: 3, spread: 2, size: 0.06 }); sfx('level');
+    addCoins(8, V(s.x, 2, s.z)); addXp(6);
+    toast(`🔎 Тайное место «${s.name}»! +8 <i class="coin"></i> · найдено ${n}/${SECRETS.length}`);
+  });
+}
+// ---- вид от первого лица ----
+function setFp(on) {
+  walk.fp = !!on; state.fpv = walk.fp;
+  if (!walk.on) return;
+  const h = walk.h;
+  document.body.classList.toggle('fpv', walk.fp);
+  $('#walkCam').textContent = walk.fp ? '🎥 Со стороны' : '👁 Глазами хомяка';
+  controls.enabled = !walk.fp; h.root.visible = !walk.fp; ballGrp.visible = !walk.fp;
+  camera.fov = walk.fp ? (innerWidth < innerHeight ? 88 : 74) : 45; camera.updateProjectionMatrix();
+  if (walk.fp) {
+    walk.yaw = h.heading; walk.pitch = 0.1;
+    $('#fpSnout').style.setProperty('--fur', '#' + h.d.fur.toString(16).padStart(6, '0'));
+  } else {
+    controls.target.set(ballGrp.position.x, 1.2, ballGrp.position.z);
+    camera.position.copy(controls.target).addScaledVector(walk.camOff.clone().normalize(), Math.min(walk.camOff.length(), 12));
+  }
+}
 const WALK_COOLDOWN = 240; // игровых минут
+const WALK_TIME = 90;
 function startWalk(h) {
   if (!h || walk.on) return;
   if (h.anim === 'sleep') { toast(`${esc(h.d.name)} спит. Пусть отдохнёт 💤`); return; }
@@ -1925,22 +2177,29 @@ function startWalk(h) {
   if (wait > 0) { toast(`${esc(h.d.name)} уже ${gnd(h, 'гулял', 'гуляла')}. Следующая прогулка через ~${wait} ч`); return; }
   h.d.walkReadyAt = gameNow() + WALK_COOLDOWN; quest('walk'); state.totals.walks++;
   h.interrupt(); h.outside = true;
-  walk.on = true; walk.h = h; walk.time = 60; walk.got = 0; walk.target = null;
-  ballGrp.position.set(0, BALL_R, 5.5); ballGrp.visible = true;
+  walk.on = true; walk.h = h; walk.time = WALK_TIME; walk.got = 0; walk.target = null; walk.bob = 0; walk.joy.x = walk.joy.y = 0;
+  ballGrp.position.set(0, BALL_R, 8.4); ballGrp.visible = true; h.heading = Math.PI;
   scene.attach(h.root);
   walk.camOff = camera.position.clone().sub(controls.target);
   camera.position.copy(controls.target).addScaledVector(walk.camOff.clone().normalize(), Math.min(walk.camOff.length(), 12));
-  for (let i = 0; i < 6; i++) spawnSeed();
+  resetToyBall(false); resetPins();
+  for (let i = 0; i < 7; i++) spawnSeed();
+  SECRETS.forEach(s => { if (state.found[s.id] && Math.random() < 0.6) spawnSeed(pushOut(V(s.x + rand(-0.6, 0.6), 0, s.z + rand(-0.6, 0.6)), 0.9)); }); // в найденных тайниках прячутся семечки
   document.body.classList.add('walking'); $('#walkHud').classList.add('show'); $('#bottom').style.display = 'none';
   select(null);
-  toast('Нажимай на пол, чтобы катить шарик! Собирай семечки 🌻');
+  setFp(!!state.fpv);
+  toast(walk.fp ? 'Джойстик — бежать, проведи по экрану — осмотреться 👀' : 'Нажимай на пол или тяни джойстик. Собирай семечки 🌻');
   grantWish(h, 'walk'); guideEvent('walk'); // после walk.on — попапы подождут конца прогулки
 }
 function endWalk() {
   if (!walk.on) return;
   const h = walk.h;
   walk.on = false; ballGrp.visible = false; targetRing.visible = false;
+  document.body.classList.remove('fpv'); controls.enabled = true; h.root.visible = true;
+  if (camera.fov !== 45) { camera.fov = 45; camera.updateProjectionMatrix(); }
+  controls.target.set(ballGrp.position.x, 1.2, ballGrp.position.z);
   walk.seeds.forEach(s => scene.remove(s)); walk.seeds = [];
+  SECRETS.forEach(s => { s.mark.visible = false; });
   cage.attach(h.root);
   if (walk.camOff) camera.position.copy(controls.target).add(walk.camOff);
   h.outside = false; h.pos.set(-0.3, FLOOR_Y, 0.4); h.interrupt(); h.steps = [{ k: 'act', act: 'happy', t: 1.5 }];
@@ -1951,45 +2210,58 @@ function endWalk() {
   updateHud(true); setTimeout(showPopup, 400);
 }
 function updateWalk(dt) {
-  const h = walk.h;
+  const h = walk.h, bp = ballGrp.position;
   walk.time -= dt;
-  h.d.energy = Math.max(0, h.d.energy - dt * 0.25); h.d.fun = Math.min(100, h.d.fun + dt * 0.35);
+  h.d.energy = Math.max(0, h.d.energy - dt * 0.2); h.d.fun = Math.min(100, h.d.fun + dt * 0.35);
   if (walk.time <= 0 || h.d.energy <= 3) { endWalk(); return; }
-  // направление
-  const dir = V(0, 0, 0);
+  // ввод: клавиши + джойстик
   const K = walk.keys;
-  if (K.KeyW || K.ArrowUp) dir.z -= 1; if (K.KeyS || K.ArrowDown) dir.z += 1;
-  if (K.KeyA || K.ArrowLeft) dir.x -= 1; if (K.KeyD || K.ArrowRight) dir.x += 1;
-  if (dir.lengthSq() > 0) { walk.target = null; targetRing.visible = false; }
-  else if (walk.target) { dir.subVectors(walk.target, ballGrp.position); dir.y = 0; if (dir.length() < 0.15) { walk.target = null; targetRing.visible = false; dir.set(0, 0, 0); } }
+  let ix = walk.joy.x, iy = walk.joy.y;
+  if (K.KeyW || K.ArrowUp) iy += 1; if (K.KeyS || K.ArrowDown) iy -= 1;
+  if (K.KeyA || K.ArrowLeft) ix -= 1; if (K.KeyD || K.ArrowRight) ix += 1;
+  ix = clamp(ix, -1, 1); iy = clamp(iy, -1, 1);
+  const dir = V(0, 0, 0); let speedK = 1, manual = false;
+  if (ix || iy) {
+    manual = true; walk.target = null; targetRing.visible = false;
+    if (walk.fp) {
+      walk.yaw -= ix * 2.4 * dt;
+      dir.set(Math.sin(walk.yaw) * iy, 0, Math.cos(walk.yaw) * iy); speedK = Math.abs(iy) * (iy < 0 ? 0.6 : 1);
+    } else {
+      const f = V(controls.target.x - camera.position.x, 0, controls.target.z - camera.position.z).normalize();
+      dir.set(f.x * iy - f.z * ix, 0, f.z * iy + f.x * ix); speedK = Math.min(1, dir.length());
+    }
+  } else if (walk.target) { dir.subVectors(walk.target, bp); dir.y = 0; if (dir.length() < 0.15) { walk.target = null; targetRing.visible = false; dir.set(0, 0, 0); } }
   let moving = false;
-  if (dir.lengthSq() > 0) {
-    dir.normalize(); const sp = 3.4 * dt; moving = true;
-    const np = ballGrp.position.clone().addScaledVector(dir, sp);
+  if (dir.lengthSq() > 1e-4) {
+    dir.normalize(); const sp = 3.5 * speedK * dt; moving = true;
+    const np = bp.clone().addScaledVector(dir, sp);
     np.x = clamp(np.x, ROOM.minX, ROOM.maxX); np.z = clamp(np.z, ROOM.minZ, ROOM.maxZ);
     pushOut(np, BALL_R);
-    if (np.distanceTo(ballGrp.position) < sp * 0.3) {
+    if (np.distanceTo(bp) < sp * 0.3) {
       // упёрлись — пробуем скользить вдоль препятствия
-      const ax = pushOut(ballGrp.position.clone().add(V(Math.sign(dir.x || rand(-1, 1)) * sp, 0, 0)), BALL_R);
-      const az = pushOut(ballGrp.position.clone().add(V(0, 0, Math.sign(dir.z || rand(-1, 1)) * sp)), BALL_R);
-      const best = ax.distanceTo(ballGrp.position) > az.distanceTo(ballGrp.position) ? ax : az;
-      if (best.distanceTo(ballGrp.position) > np.distanceTo(ballGrp.position)) np.copy(best);
+      const ax = pushOut(bp.clone().add(V(Math.sign(dir.x || rand(-1, 1)) * sp, 0, 0)), BALL_R);
+      const az = pushOut(bp.clone().add(V(0, 0, Math.sign(dir.z || rand(-1, 1)) * sp)), BALL_R);
+      const best = ax.distanceTo(bp) > az.distanceTo(bp) ? ax : az;
+      if (best.distanceTo(bp) > np.distanceTo(bp)) np.copy(best);
     }
-    const moved = np.clone().sub(ballGrp.position); const dist = moved.length();
+    const moved = np.clone().sub(bp); const dist = moved.length();
     if (walk.target && dist < sp * 0.2) { walk.stuck = (walk.stuck || 0) + dt; if (walk.stuck > 0.4) { walk.target = null; targetRing.visible = false; walk.stuck = 0; } } else walk.stuck = 0;
-    ballGrp.position.copy(np);
+    bp.copy(np);
     if (dist > 1e-5) {
       const axis = V(moved.z, 0, -moved.x).normalize();
       ballSpin.rotateOnWorldAxis(axis, dist / BALL_R);
-      h.turnTo(Math.atan2(moved.x, moved.z), dt);
+      const ang = Math.atan2(moved.x, moved.z);
+      if (!(walk.fp && manual)) h.turnTo(ang, dt);
+      if (walk.fp && !manual) { let d = ang - walk.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); walk.yaw += d * Math.min(1, dt * 4.5); }
     }
   }
-  h.pos.set(ballGrp.position.x, 0.06, ballGrp.position.z);
+  if (walk.fp && manual) h.heading = walk.yaw;
+  h.pos.set(bp.x, 0.06, bp.z);
   h.anim = moving ? 'run' : 'idle';
   // семечки
   for (let i = walk.seeds.length - 1; i >= 0; i--) {
     const s = walk.seeds[i]; s.userData.seed.rotation.y += dt * 2; s.userData.seed.position.y = 0.35 + Math.sin(performance.now() / 300 + i) * 0.08;
-    if (s.position.distanceTo(V(ballGrp.position.x, 0, ballGrp.position.z)) < BALL_R + 0.35) {
+    if (s.position.distanceTo(V(bp.x, 0, bp.z)) < BALL_R + 0.35) {
       scene.remove(s); walk.seeds.splice(i, 1); walk.got++; state.totals.seeds++; sfx('collect'); quest('seeds');
       burst(V(s.position.x, 0.4, s.position.z), s.userData.gold ? 0xffc83d : 0xffe08a, 12, { up: 3, spread: 2 });
       const gold = s.userData.gold;
@@ -1999,16 +2271,54 @@ function updateWalk(dt) {
       spawnSeed();
     }
   }
-  // камера следует
-  const want = V(ballGrp.position.x, 1.2, ballGrp.position.z);
-  const delta = want.sub(controls.target).multiplyScalar(Math.min(1, dt * 3));
-  controls.target.add(delta); camera.position.add(delta);
+  updateSecrets(dt);
+  // камера
+  if (walk.fp) {
+    if (moving) walk.bob += dt * 11;
+    const sy = Math.sin(walk.yaw), cy = Math.cos(walk.yaw), cp = Math.cos(walk.pitch);
+    camera.position.set(bp.x + sy * 0.12, 1.1 + Math.sin(walk.bob) * 0.03, bp.z + cy * 0.12);
+    camera.lookAt(camera.position.x + sy * cp, camera.position.y + Math.sin(walk.pitch), camera.position.z + cy * cp);
+    controls.target.set(bp.x, 1.2, bp.z);
+    $('#fpSnout').style.transform = `translate(-50%, ${(Math.sin(walk.bob) * 5 + 5).toFixed(1)}px)`;
+  } else {
+    const want = V(bp.x, 1.2, bp.z);
+    const delta = want.sub(controls.target).multiplyScalar(Math.min(1, dt * 3));
+    controls.target.add(delta); camera.position.add(delta);
+  }
   $('#walkTime').textContent = Math.ceil(walk.time); $('#walkGot').textContent = walk.got;
 }
 $('#walkEnd').onclick = endWalk;
-addEventListener('keydown', e => { walk.keys[e.code] = true; if (walk.on && e.code.startsWith('Arrow')) e.preventDefault(); });
+$('#walkCam').onclick = () => { setFp(!walk.fp); save(); };
+addEventListener('keydown', e => { walk.keys[e.code] = true; if (walk.on && e.code.startsWith('Arrow')) e.preventDefault(); if (walk.on && e.code === 'KeyV') setFp(!walk.fp); });
 addEventListener('keyup', e => { walk.keys[e.code] = false; });
-addEventListener('blur', () => { walk.keys = {}; });
+addEventListener('blur', () => { walk.keys = {}; walk.joy.x = walk.joy.y = 0; });
+// джойстик
+{
+  const joy = $('#joy'), knob = joy.firstElementChild; let id = null;
+  const set = e => {
+    const r = joy.getBoundingClientRect(), R = r.width / 2;
+    let x = (e.clientX - r.left - R) / (R * 0.8), y = (e.clientY - r.top - R) / (R * 0.8); const l = Math.hypot(x, y);
+    if (l > 1) { x /= l; y /= l; }
+    knob.style.transform = `translate(${(x * R * 0.6).toFixed(1)}px, ${(y * R * 0.6).toFixed(1)}px)`;
+    walk.joy.x = Math.abs(x) < 0.18 ? 0 : x; walk.joy.y = Math.abs(y) < 0.18 ? 0 : -y;
+  };
+  const end = e => { if (e.pointerId !== id) return; id = null; walk.joy.x = walk.joy.y = 0; knob.style.transform = ''; };
+  joy.addEventListener('pointerdown', e => { id = e.pointerId; try { joy.setPointerCapture(id); } catch (err) {} set(e); e.preventDefault(); });
+  joy.addEventListener('pointermove', e => { if (e.pointerId === id) set(e); });
+  joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
+}
+// осмотреться пальцем/мышью в виде от первого лица
+{
+  let look = null; const el = renderer.domElement;
+  el.addEventListener('pointerdown', e => { if (walk.on && walk.fp) look = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+  el.addEventListener('pointermove', e => {
+    if (!look || look.id !== e.pointerId || !walk.on || !walk.fp) return;
+    walk.yaw -= (e.clientX - look.x) * 0.0055; walk.pitch = clamp(walk.pitch - (e.clientY - look.y) * 0.004, -0.55, 0.75);
+    look.x = e.clientX; look.y = e.clientY; walk.h.heading = walk.yaw;
+  });
+  const stop = e => { if (look && look.id === e.pointerId) look = null; };
+  el.addEventListener('pointerup', stop); el.addEventListener('pointercancel', stop);
+}
 
 // ============ picking ============
 const raycaster = new THREE.Raycaster();
@@ -2026,6 +2336,7 @@ renderer.domElement.addEventListener('pointerup', e => {
   if (walk.on) {
     const p = V(0, 0, 0);
     if (raycaster.ray.intersectPlane(floorPlane, p)) {
+      if (walk.fp) { const d = p.clone().sub(ballGrp.position); d.y = 0; if (d.length() > 11) p.copy(ballGrp.position).addScaledVector(d.normalize(), 11); p.y = 0; }
       pushOut(p, BALL_R);
       walk.target = p; targetRing.position.set(p.x, 0.03, p.z); targetRing.visible = true;
     }
@@ -2256,7 +2567,8 @@ function updateLighting(dt = 0) {
   hemi.intensity = 0.3 + dl * 0.5;
   hemi.color.copy(hemiNight).lerp(hemiDay, dl);
   scene.environmentIntensity = 0.1 + dl * 0.3;
-  wallM.emissiveIntensity = rugM.emissiveIntensity = 0.07 + dl * 0.25; // замена отражённого света для дешёвых материалов
+  wallM.emissiveIntensity = rugM.emissiveIntensity = 0.07 + dl * 0.25; ceilM.emissiveIntensity = 0.04 + dl * 0.26;
+  screenM.color.setHex(0x9fd8ff).multiplyScalar(0.55 + (1 - dl) * 0.45); ceilGlowM.emissiveIntensity = 0.15 + (1 - dl) * 0.5; // замена отражённого света для дешёвых материалов
   lamp.intensity = (1 - dl) * 55;
   room.userData.shade.material.emissiveIntensity = (1 - dl) * 1.6;
   const ang = (h - 6) / 12 * Math.PI;
@@ -2320,6 +2632,7 @@ function frame() {
   hamsters.forEach(h => h.update(dt, gdt));
   separateHamsters(dt);
   if (walk.on) updateWalk(dt);
+  updateRoomToys(dt);
   updateTreasures(dt);
   hamsters.forEach(h => { h.animate(dt); h.updateLabel(selected === h); });
   layoutLabels();
@@ -2344,7 +2657,8 @@ function frame() {
     if (focusOn && (!selected || selected !== focusOn)) focusOn = null;
   }
   updateLighting(dt);
-  controls.update();
+  if (!(walk.on && walk.fp)) controls.update();
+  room.userData.frontDecor.visible = camera.position.z < 13.8; room.userData.rightWin.visible = camera.position.x < 17.8; room.userData.ceilLamp.visible = camera.position.y < 15.6;
   renderer.render(scene, camera);
   updateParticles(dt);
   hudT += dt; if (hudT > 0.25) { hudT = 0; updateHud(); checkWarnings(); checkAch(); if (document.body.classList.contains('guiding') !== (state.guide < GUIDE.length)) renderGuide(); }
@@ -2382,6 +2696,7 @@ window.game = {
   state, hamsters, walk, toyObjs, cleanliness, camera, controls, renderer, scene,
   actFeed, actWater, actClean, actPet, actTreat, startWalk, endWalk, select, openShop,
   quest, ensureQuests, renderQuests, burst,
+  setFp, ball: ballGrp, toyBall, pins, SECRETS, ROOM, GOAL, TUBE, pushOut, updateRoomToys, resetToyBall,
   level, addXp, popup, closePopups, spawnTreasure, collectTreasure, treasures, grantWish, WISHES, checkAch, ACHS, BREEDS, guideEvent, buyHamster, giveAway, renderShop, offlineSummary,
   get selected() { return selected; },
   reset() { resetting = true; localStorage.removeItem(SAVE_KEY); location.reload(); },

@@ -675,8 +675,15 @@ const sandTex = canvasTex(128, 128, (x, w, h) => {
 const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...o });
 const VELVET = (color, sheenColor, o = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: 1, bumpMap: fabricBump, bumpScale: 1.6, sheen: 1, sheenRoughness: 0.45, sheenColor, ...o }); // ткань с бархатным отливом
 const metalMat = M(0xf2f5f8, { metalness: 0.7, roughness: 0.24 }); // хром: отражает комнату
-const trayMat = M(0x7fd1c1, { roughness: 0.5 });
-const rimMat = M(0x5fb3a3, { roughness: 0.5 });
+const trayMat = new THREE.MeshPhysicalMaterial({ color: 0x7fd1c1, roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.14 }); // глянцевый пластик
+const rimMat = new THREE.MeshPhysicalMaterial({ color: 0x5fb3a3, roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.14 });
+const glossCache = new Map();
+function glossy(m) { // пластик и краска на игрушках — с лаковым бликом
+  if (!m || !m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.transparent || m.metalness > 0.4 || m.roughness > 0.7 || m.alphaMap) return m;
+  let p = glossCache.get(m);
+  if (!p) { p = new THREE.MeshPhysicalMaterial({ color: m.color, map: m.map, roughness: Math.max(0.3, m.roughness), metalness: m.metalness, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity, side: m.side, clearcoat: 0.6, clearcoatRoughness: 0.12 }); glossCache.set(m, p); }
+  return p;
+}
 const woodMat = M(0xc89b6d);
 
 // ============ room ============
@@ -693,6 +700,16 @@ const wallM = new THREE.MeshLambertMaterial({ map: wallTex, emissive: 0xffffff, 
   const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.5, 32), skirt); s2.position.set(-17.95, 0.25, 2); room.add(s2);
   const rug = new THREE.Mesh(new THREE.CircleGeometry(9, 64), rugM);
   rug.rotation.x = -Math.PI / 2; rug.scale.set(1.25, 0.85, 1); rug.position.set(0, 0.01, 0.5); rug.receiveShadow = true; room.add(rug);
+  { // бахрома по краю ковра
+    const N = 340, ax = 9 * 1.25, az = 9 * 0.85, fr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.032, 0.022, 1, 5), new THREE.MeshLambertMaterial({ color: 0xe9f3ee }), N);
+    const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e4 = new THREE.Euler();
+    for (let i = 0; i < N; i++) {
+      const t = i / N * Math.PI * 2, nx = Math.cos(t) / ax, nz = Math.sin(t) / az, nl = Math.hypot(nx, nz), len = rand(0.22, 0.3);
+      m4.compose(V(Math.cos(t) * ax + nx / nl * len * 0.42, 0.016, 0.5 + Math.sin(t) * az + nz / nl * len * 0.45), q4.setFromEuler(e4.set(Math.PI / 2, Math.atan2(nx, nz), 0, 'YXZ')), V(1, len, 1));
+      fr.setMatrixAt(i, m4);
+    }
+    fr.receiveShadow = true; room.add(fr);
+  }
 }
 // нижние панели на стенах (плоскости видны только изнутри, как и сами стены)
 const panelTex = canvasTex(256, 256, (x, w, h) => {
@@ -874,11 +891,26 @@ function updateFairy(t, night) {
   const g = new THREE.Group(); g.position.set(-14.5, 0, -7); room.add(g);
   const pot = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.75, 1.6, 20), M(0xd9734e)); pot.position.y = 0.8; pot.castShadow = true; g.add(pot);
   const soil = new THREE.Mesh(new THREE.CircleGeometry(0.93, 20), M(0x4a3426)); soil.rotation.x = -Math.PI / 2; soil.position.y = 1.56; g.add(soil);
-  const leafM = M(0x5aa55a), leafM2 = M(0x7cc47a);
-  for (let i = 0; i < 12; i++) {
-    const l = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), i % 2 ? leafM : leafM2);
-    const a = i / 12 * Math.PI * 2, r = 0.45 + (i % 3) * 0.22; l.scale.set(0.5, 1.7, 0.22);
-    l.position.set(Math.cos(a) * r, 2.5 + (i % 4) * 0.28, Math.sin(a) * r); l.rotation.set(Math.sin(a) * 0.55, -a, Math.cos(a) * 0.55);
+  // настоящие листья: изогнутые, со сгибом по центральной жилке
+  const leafTex = canvasTex(64, 128, (x, w, h) => {
+    const g = x.createLinearGradient(0, h, 0, 0); g.addColorStop(0, '#2f7a3c'); g.addColorStop(0.6, '#4fa152'); g.addColorStop(1, '#86c96a'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    x.strokeStyle = 'rgba(220,245,200,.55)'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(w / 2, h); x.lineTo(w / 2, 4); x.stroke();
+    x.strokeStyle = 'rgba(220,245,200,.25)'; x.lineWidth = 1.2; for (let k = 0; k < 7; k++) { const y = h - 14 - k * 15; x.beginPath(); x.moveTo(w / 2, y); x.lineTo(4, y - 16); x.moveTo(w / 2, y); x.lineTo(w - 4, y - 16); x.stroke(); }
+  });
+  const leafMats = [0xffffff, 0xe6f2d8, 0xcfe6c0].map(c => new THREE.MeshStandardMaterial({ map: leafTex, color: c, roughness: 0.5, side: THREE.DoubleSide }));
+  const leafGeo = (len, wid, bend) => {
+    const lg = new THREE.PlaneGeometry(1, 1, 2, 10), p = lg.attributes.position;
+    for (let k = 0; k < p.count; k++) {
+      const u = p.getX(k) + 0.5, v = p.getY(k) + 0.5, w = Math.pow(Math.sin(Math.PI * Math.min(1, v * 1.04)), 0.75) * wid * (1 - v * 0.2);
+      p.setXYZ(k, (u - 0.5) * w, v * len, -bend * v * v * len - Math.abs(u - 0.5) * w * 0.45);
+    }
+    lg.computeVertexNormals(); return lg;
+  };
+  for (let k = 0; k < 18; k++) {
+    const a = k * 2.39996 + rand(-0.2, 0.2), inner = k < 6;
+    const l = new THREE.Mesh(leafGeo(inner ? rand(1.9, 2.5) : rand(2.2, 2.9), rand(0.55, 0.78), inner ? rand(0.15, 0.3) : rand(0.35, 0.6)), leafMats[k % 3]);
+    l.position.set(Math.cos(a) * 0.18, 1.5, Math.sin(a) * 0.18);
+    l.rotation.set(-(inner ? rand(0.1, 0.35) : rand(0.45, 0.95)), Math.PI / 2 - a, 0, 'YXZ');
     l.castShadow = true; g.add(l);
   }
 }
@@ -1042,9 +1074,9 @@ const toyBall = { r: 0.55, home: V(3, 0.55, 10), vel: V(0, 0, 0), mesh: null, co
 // --- кегли ---
 const pins = [];
 {
-  const body = new THREE.LatheGeometry([[0, 0], [0.2, 0], [0.24, 0.35], [0.15, 0.75], [0.1, 0.95], [0.16, 1.15], [0.1, 1.32], [0, 1.36]].map(([x, y]) => new THREE.Vector2(x, y)), 14);
+  const body = new THREE.LatheGeometry(new THREE.SplineCurve([[0, 0], [0.2, 0.005], [0.245, 0.33], [0.16, 0.74], [0.105, 0.95], [0.155, 1.15], [0.1, 1.33], [0, 1.37]].map(([x, y]) => new THREE.Vector2(x, y))).getPoints(36), 28); // гладкий силуэт
   const pinTex = canvasTex(32, 64, (x, w, h) => { x.fillStyle = '#fffdf7'; x.fillRect(0, 0, w, h); x.fillStyle = '#ef476f'; x.fillRect(0, 14, w, 5); x.fillRect(0, 22, w, 3); });
-  const pm = new THREE.MeshStandardMaterial({ map: pinTex, roughness: 0.35 });
+  const pm = new THREE.MeshPhysicalMaterial({ map: pinTex, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08 }); // лакированные
   [[0, 0], [-0.45, 0.75], [0.45, 0.75], [-0.9, 1.5], [0, 1.5], [0.9, 1.5]].forEach(([x, z]) => {
     const g = new THREE.Group(); g.position.set(-5.5 + x, 0, 9.6 + z); const m = new THREE.Mesh(body, pm); m.castShadow = true; g.add(m); room.add(g);
     pins.push({ g, home: g.position.clone(), down: false, t: 0, ax: 0, az: 0 });
@@ -1119,8 +1151,16 @@ const flakes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.014, 0.08),
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   for (let i = 0; i < FLAKES; i++) { m.compose(V(rand(-4.85, 4.85), FLOOR_Y + rand(0.006, 0.03), rand(-2.85, 2.85)), q.setFromEuler(e.set(rand(-0.25, 0.25), rand(0, 6.28), rand(-0.25, 0.25))), V(rand(0.6, 1.3), 1, rand(0.7, 1.2))); flakes.setMatrixAt(i, m); }
   flakes.receiveShadow = true; cage.add(flakes);
+  // соломинки поверх опилок — подстилка выглядит живее
+  const HAY = 170, hay = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.014, 0.014, 1, 5), new THREE.MeshStandardMaterial({ roughness: 0.55 }), HAY);
+  for (let i = 0; i < HAY; i++) { m.compose(V(rand(-4.7, 4.7), FLOOR_Y + rand(0.025, 0.06), rand(-2.7, 2.7)), q.setFromEuler(e.set(Math.PI / 2 + rand(-0.12, 0.12), rand(0, 6.28), 0, 'YXZ')), V(1, rand(0.35, 0.85), 1)); hay.setMatrixAt(i, m); }
+  hay.receiveShadow = true; flakes.add(hay); flakes.userData.hay = hay;
 }
-function colorFlakes(cols) { const c = new THREE.Color(); for (let i = 0; i < FLAKES; i++) flakes.setColorAt(i, c.set(pick(cols))); flakes.instanceColor.needsUpdate = true; }
+function colorFlakes(cols) {
+  const c = new THREE.Color(), hay = flakes.userData.hay, white = new THREE.Color(0xfff6d8);
+  for (let i = 0; i < FLAKES; i++) flakes.setColorAt(i, c.set(pick(cols))); flakes.instanceColor.needsUpdate = true;
+  for (let i = 0; i < hay.count; i++) hay.setColorAt(i, c.set(pick(cols)).lerp(white, rand(0.1, 0.45))); hay.instanceColor.needsUpdate = true;
+}
 colorFlakes(BEDS.wood.cols);
 
 // ---- миска ----
@@ -1129,7 +1169,7 @@ const bowl = new THREE.Group(); bowl.position.copy(BOWL); cage.add(bowl);
 let foodMound;
 {
   const pts = [V(0, 0, 0), V(0.42, 0, 0), V(0.55, 0.05, 0), V(0.62, 0.3, 0), V(0.55, 0.3, 0), V(0.45, 0.08, 0), V(0, 0.08, 0)].map(p => new THREE.Vector2(p.x, p.y));
-  const b = new THREE.Mesh(new THREE.LatheGeometry(pts, 28), M(0xff8fa3, { roughness: 0.35 })); b.castShadow = true; b.receiveShadow = true; bowl.add(b);
+  const b = new THREE.Mesh(new THREE.LatheGeometry(pts, 28), new THREE.MeshPhysicalMaterial({ color: 0xff8fa3, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08 })); b.castShadow = true; b.receiveShadow = true; bowl.add(b); // керамика
   const seedTex = canvasTex(64, 64, (x, w, h) => { x.fillStyle = '#c9a15c'; x.fillRect(0, 0, w, h); for (let i = 0; i < 160; i++) { x.fillStyle = pick(['#5b4a3a', '#e7d3a0', '#a5713a', '#f2e2b5', '#3d3a36']); x.beginPath(); x.ellipse(Math.random() * w, Math.random() * h, 3, 1.5, Math.random() * 3, 0, 7); x.fill(); } });
   foodMound = new THREE.Mesh(new THREE.SphereGeometry(0.5, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ map: seedTex, roughness: 1 }));
   foodMound.position.y = 0.07; bowl.add(foodMound);
@@ -1263,7 +1303,7 @@ function buildToy(id) {
 }
 function addToy(id, pop) {
   if (toyObjs[id]) return;
-  const g = buildToy(id);
+  const g = buildToy(id); g.traverse(o => { if (o.isMesh && !Array.isArray(o.material)) o.material = glossy(o.material); });
   cage.add(g); toyObjs[id] = g;
   if (pop) { g.scale.setScalar(0.01); g.userData.pop = 0; }
 }

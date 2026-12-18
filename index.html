@@ -4,13 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Хомячья клетка 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg:#fff8ee; --card:rgba(255,250,242,.92); --ink:#4a3426; --accent:#ff9f43; --accent2:#5fc7b4;
     --bad:#ff6b6b; --ok:#7bd389; --shadow:0 6px 20px rgba(80,50,20,.18);
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
-  html,body{margin:0;height:100%;overflow:hidden;background:#f3e6d3;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;color:var(--ink);user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#f3e6d3;font-family:"Nunito","Trebuchet MS","Segoe UI",system-ui,sans-serif;color:var(--ink);user-select:none;-webkit-user-select:none}
   #app canvas{display:block;touch-action:none}
   button{font-family:inherit;color:inherit;cursor:pointer;border:none}
   .hud{position:fixed;z-index:5;pointer-events:none}
@@ -95,7 +97,61 @@
   .quest button:disabled{background:#cbbfb1}
   .quest.claimed{opacity:.55}
   .qnote{font-size:12px;opacity:.7;text-align:center}
-  #help .box{padding:20px 24px;max-width:520px}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(70,35,10,.22) 100%)}
+  #lvlPill .meter{width:40px}
+  #lvlPill .meter i{background:linear-gradient(90deg,#ffd23f,#ff9f43)}
+  #panel h2 #bRename{background:none;font-size:15px;opacity:.6;padding:2px}
+  .trait{font-size:12px;font-weight:700;background:#fff3df;border-radius:8px;padding:4px 8px;margin:2px 0 6px}
+  .trait small{font-weight:600;opacity:.7}
+  .wishline{font-size:13px;font-weight:800;color:#c2410c;background:#fff;border:2px dashed #ffb37a;border-radius:10px;padding:5px 8px;margin:0 0 6px;display:none}
+  .wishline.show{display:block}
+  #dress{display:none;flex-wrap:wrap;gap:6px;margin-top:8px}
+  #dress.show{display:flex}
+  #dress button{background:#f3ecff;border-radius:10px;padding:6px 9px;font-size:13px;font-weight:700}
+  #dress button.on{outline:2px solid var(--accent)}
+  .hlabel .wish{position:absolute;left:50%;bottom:100%;margin-bottom:4px;transform:translateX(-50%);background:#fff;border-radius:14px;padding:2px 7px;font-size:16px;box-shadow:0 2px 8px rgba(80,50,20,.25);animation:wob 1.1s ease-in-out infinite alternate}
+  .hlabel .wish:after{content:"";position:absolute;left:50%;top:100%;margin-left:-4px;border:4px solid transparent;border-top-color:#fff}
+  @keyframes wob{to{transform:translateX(-50%) translateY(-4px)}}
+  .hlabel.zz{background:none;font-size:15px;padding:0}
+  #guide{top:64px;left:50%;transform:translateX(-50%);padding:8px 16px;font-weight:800;font-size:14px;display:none;align-items:center;gap:10px;border:2px solid var(--accent);max-width:92vw;text-align:center}
+  #guide.show{display:flex}
+  #guide small{opacity:.6;font-weight:700;white-space:nowrap}
+  body.guiding #toast{top:118px}
+  body.walking #guide{display:none}
+  #bGive{display:block;margin:8px auto 0;background:none;font-size:11px;font-weight:700;opacity:.55;text-decoration:underline}
+  .pop-e{font-size:54px;line-height:1.1;animation:popin .5s cubic-bezier(.3,1.6,.5,1)}
+  .pop-un{background:#fff3df;border-radius:12px;padding:8px 12px;font-size:14px}
+  #popup .box{text-align:center;max-width:380px}
+  #popup h2{margin:6px 0}
+  .arew{font-weight:800;font-size:13px;white-space:nowrap}
+  .locked{filter:grayscale(.8);opacity:.7}
+  .rar{display:inline-block;font-size:11px;font-weight:800;color:#fff;border-radius:8px;padding:1px 7px;vertical-align:1px}
+  .album{grid-column:1/-1;background:#fff;border-radius:14px;padding:12px;box-shadow:0 2px 0 #eadccb}
+  .album h3{margin:0 0 8px;font-size:15px}
+  .album .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}
+  .album .br{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:700;text-align:center}
+  .album .sw{width:44px;height:36px;border-radius:50% 50% 46% 46%;border:3px solid #fff;box-shadow:0 0 0 2px #ddd;position:relative;overflow:hidden}
+  .album .sw i{position:absolute;left:0;right:0;bottom:0;height:38%}
+  .album .br.unk .sw{background:#e9e2d8!important;box-shadow:0 0 0 2px #ddd!important}
+  .album .br.unk .sw i{display:none}
+  .album .br.unk .sw:after{content:"?";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:900;color:#b9ad9e}
+  #popup .box{padding:22px 24px;max-width:420px;text-align:center;align-items:center}
+  #popup h1{margin:0 0 6px;font-size:24px}
+  #popup .big{font-size:64px;line-height:1.1}
+  #popup p{margin:6px 0;font-weight:700}
+  #popup .go{background:var(--accent);color:#fff;font-size:17px;font-weight:800;padding:10px 26px;border-radius:14px;margin-top:12px}
+  .pop-sw{width:110px;height:90px;border-radius:50% 50% 46% 46%;margin:8px auto;border:5px solid #fff;position:relative;overflow:hidden;animation:popin .5s cubic-bezier(.3,1.6,.5,1)}
+  .pop-sw i{position:absolute;left:0;right:0;bottom:0;height:38%}
+  .pop-sw:before,.pop-sw:after{content:"";position:absolute;top:34%;width:11px;height:13px;border-radius:50%;background:#111;z-index:1}
+  .pop-sw:before{left:27%}.pop-sw:after{right:27%}
+  @keyframes popin{from{transform:scale(.2) rotate(-20deg);opacity:0}}
+  .ach{background:#fff;border-radius:14px;padding:10px 14px;display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;box-shadow:0 2px 0 #eadccb}
+  .ach .qe{font-size:26px;text-align:center}
+  .ach b{display:block;font-size:14px}
+  .ach small{opacity:.7}
+  .ach.done{background:#f0fbf3}
+  .ach:not(.done) .qe{filter:grayscale(1);opacity:.5}
+  #help .box{padding:20px 24px;max-width:520px;overflow-y:auto}
   #help h1{margin:0 0 8px;font-size:26px}
   #help li{margin:4px 0}
   #help .go{background:var(--accent);color:#fff;font-size:18px;font-weight:800;padding:12px 24px;border-radius:14px;margin-top:12px}
@@ -120,6 +176,10 @@
     body.walking #toast{top:150px}
     .act .e{font-size:21px}
     #walkHud{top:96px}
+    #guide{top:96px;font-size:13px;padding:6px 12px}
+    body.guiding #toast{top:146px}
+    #lvlPill .meter{width:26px}
+    #dayWord{display:none}
     #toast{top:110px}
     .chip{white-space:nowrap;flex-shrink:0}
   }
@@ -134,9 +194,11 @@
 <body>
 <div id="loading"><div class="ham">🐹</div><div id="loadMsg">Загружаем хомяков…</div></div>
 <div id="app"></div>
+<div id="vignette"></div>
 <div id="labels"></div>
 
 <div id="topLeft" class="hud">
+  <div class="card pill" id="lvlPill" title="Уровень хозяина">⭐ <span id="lvl">1</span><div class="meter"><i id="mXp"></i></div></div>
   <div class="card pill" title="Монетки"><i class="coin"></i> <span id="coins">0</span></div>
   <div class="card pill" title="День и время"><span id="dayIcon">☀️</span> <span id="day">День 1</span> <small id="clock">08:00</small></div>
   <button id="speedBtn" class="card pill" title="Скорость времени">⏩ <span id="speedTxt">x1</span></button>
@@ -150,23 +212,28 @@
 <div id="chips" class="hud"></div>
 <div id="panel" class="hud card">
   <button id="closePanel" title="Закрыть">✖</button>
-  <h2><span id="pMood">😊</span><span id="pName">Хомяк</span></h2>
+  <h2><span id="pMood">😊</span><span id="pName">Хомяк</span><button id="bRename" title="Переименовать">✏️</button></h2>
   <div class="sub" id="pSub"></div>
+  <div class="trait" id="pTrait"></div>
   <div class="love" id="pLove" title="Дружба: гладь, угощай и выгуливай"></div>
+  <div class="wishline" id="pWish"></div>
   <div id="pStats"></div>
   <div class="pbtns">
     <button id="bTreat">🍎 Угостить</button>
     <button id="bPet">✋ Погладить</button>
     <button id="bWalk">🌳 Гулять</button>
-    <button id="bRename">✏️ Имя</button>
+    <button id="bDress">🎀 Наряд</button>
   </div>
   <div id="treats"></div>
+  <div id="dress"></div>
+  <button id="bGive" title="Освободить место для нового хомячка">🏡 Отдать в добрые руки</button>
 </div>
 <div id="walkHud" class="hud card">
   <span>🌳 Прогулка: <span id="walkTime">60</span>с</span>
   <span>🌻 <span id="walkGot">0</span></span>
   <button id="walkEnd">🏠 Домой</button>
 </div>
+<div id="guide" class="hud card"><span id="guideTxt"></span><small id="guideStep"></small></div>
 <div id="toast" class="hud"></div>
 <div id="bottom" class="hud">
   <div id="actions" class="card">
@@ -189,9 +256,14 @@
 
 <div id="quests" class="modal">
   <div class="box">
-    <header><h2>📋 Задания на день</h2><button id="questsClose">Закрыть</button></header>
+    <header><h2>📋 Задания</h2><button id="questsClose">Закрыть</button></header>
+    <div class="tabs" id="questTabs"></div>
     <div id="questList" class="qlist"></div>
   </div>
+</div>
+
+<div id="popup" class="modal" style="z-index:30">
+  <div class="box"><div id="popupBody"></div><button class="go" id="popupOk">Ура!</button></div>
 </div>
 
 <div id="help" class="modal">
@@ -207,7 +279,10 @@
       <li>Ночью хомяки любят спать в домике 💤.</li>
       <li><b>📋 Задания</b> на день дают монетки, а <b>❤️ дружба</b> растёт, когда гладишь, угощаешь и выгуливаешь хомяка.</li>
       <li>Голодный хомяк или грязная клетка — и хомяк может заболеть 🤒. Тогда помогут <b>💊 витамины</b>.</li>
-      <li>В <b>🎨 Оформлении</b> можно поменять цвет клетки и подстилку.</li>
+      <li>В <b>🎨 Оформлении</b> можно поменять цвет клетки и подстилку, а в <b>🎀 Нарядах</b> — купить хомякам шляпки и бантики.</li>
+      <li><b>💭 Желания</b>: над хомяком иногда появляется облачко — исполни желание и получи награду.</li>
+      <li>Хомяки <b>копают клады</b> ✨ — нажми на находку, чтобы забрать. У каждого хомяка свой <b>характер</b> и окрас: собери всю коллекцию!</li>
+      <li>За заботу растёт <b>⭐ уровень</b> — он открывает новые игрушки, наряды и места для хомяков.</li>
     </ul>
     <button class="go" id="helpGo">Играть!</button>
   </div>
@@ -220,6 +295,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 // ============ helpers ============
 const $ = s => document.querySelector(s);
@@ -238,15 +314,52 @@ const ROOM = { minX: -16, maxX: 16, minZ: -8.6, maxZ: 12 };
 const SAVE_KEY = 'hamsterCage3d_v1';
 const MAX_HAMSTERS = 6;
 
-const FURS = [
-  { n: 'золотистый', fur: 0xd9a25b, belly: 0xfff1dc },
-  { n: 'белый', fur: 0xf4efe8, belly: 0xffffff },
-  { n: 'серый', fur: 0x9a9590, belly: 0xe8e4df },
-  { n: 'шоколадный', fur: 0x7a4f33, belly: 0xe9d3bf },
-  { n: 'рыжий', fur: 0xe0803a, belly: 0xfbe6cf },
-  { n: 'кремовый', fur: 0xeed9b0, belly: 0xfffaf0 },
-  { n: 'чёрный', fur: 0x3a3533, belly: 0xd8d0c8 },
+// породы: rarity 0 обычный, 1 редкий, 2 эпический, 3 легендарный
+const BREEDS = [
+  { id: 'gold',   name: 'золотистый',  rarity: 0, fur: 0xd9a25b, belly: 0xfff1dc, pattern: 'solid' },
+  { id: 'cream',  name: 'кремовый',    rarity: 0, fur: 0xeed9b0, belly: 0xfffaf0, pattern: 'solid' },
+  { id: 'grey',   name: 'серый',       rarity: 0, fur: 0x9a9590, belly: 0xe8e4df, pattern: 'solid' },
+  { id: 'ginger', name: 'рыжий',       rarity: 0, fur: 0xe0803a, belly: 0xfbe6cf, pattern: 'solid' },
+  { id: 'choco',  name: 'шоколадный',  rarity: 0, fur: 0x7a4f33, belly: 0xe9d3bf, pattern: 'solid' },
+  { id: 'white',  name: 'белоснежный', rarity: 1, fur: 0xf4efe8, belly: 0xffffff, pattern: 'solid' },
+  { id: 'black',  name: 'чёрный',      rarity: 1, fur: 0x3a3533, belly: 0xd8d0c8, pattern: 'solid' },
+  { id: 'banded', name: 'опоясанный',  rarity: 1, fur: 0xd08a45, belly: 0xfff6e8, pattern: 'band' },
+  { id: 'dwarf',  name: 'джунгарик',   rarity: 1, fur: 0xb3a99d, belly: 0xf7f3ee, pattern: 'stripe', accent: 0x4a433d },
+  { id: 'spotty', name: 'пятнистый',   rarity: 1, fur: 0xf3ece2, belly: 0xffffff, pattern: 'spots',  accent: 0x8a5a36 },
+  { id: 'panda',  name: 'панда',       rarity: 2, fur: 0x2e2a29, belly: 0xffffff, pattern: 'panda' },
+  { id: 'siam',   name: 'сиамский',    rarity: 2, fur: 0xf0e2cc, belly: 0xfff8ee, pattern: 'points', accent: 0x5a3c2c },
+  { id: 'tort',   name: 'черепаховый', rarity: 2, fur: 0xd9853b, belly: 0xfff1dc, pattern: 'spots',  accent: 0x2e2a29 },
+  { id: 'golden', name: 'золотой',     rarity: 3, fur: 0xffc93c, belly: 0xfff3c4, pattern: 'shiny' },
 ];
+const BREED = Object.fromEntries(BREEDS.map(b => [b.id, b]));
+const RARITY = [{ n: 'Обычный', c: '#8a9aa8', w: 62 }, { n: 'Редкий', c: '#3a86ff', w: 27 }, { n: 'Эпический', c: '#9b5de5', w: 9 }, { n: 'Легендарный', c: '#f5a300', w: 2 }];
+const OLD_FUR = { 'золотистый': 'gold', 'белый': 'white', 'серый': 'grey', 'шоколадный': 'choco', 'рыжий': 'ginger', 'кремовый': 'cream', 'чёрный': 'black' };
+function rollBreed(minR = 0) {
+  const ws = RARITY.map((r, i) => i >= minR ? r.w : 0);
+  let x = Math.random() * ws.reduce((a, b) => a + b, 0), ri = 0;
+  for (; ri < ws.length - 1; ri++) { x -= ws[ri]; if (x < 0) break; }
+  return pick(BREEDS.filter(b => b.rarity === ri));
+}
+const TRAITS = {
+  glutton:  { name: 'Обжора',        e: '🍔', desc: 'быстрее хочет есть, зато обожает угощения' },
+  sleepy:   { name: 'Соня',          e: '😴', desc: 'быстро устаёт и любит поспать' },
+  sporty:   { name: 'Спортсмен',     e: '💪', desc: 'обожает игрушки и устаёт медленнее' },
+  neat:     { name: 'Чистюля',       e: '✨', desc: 'мусорит реже и часто умывается' },
+  cuddly:   { name: 'Неженка',       e: '🥰', desc: 'дружба растёт быстрее' },
+  explorer: { name: 'Исследователь', e: '🧭', desc: 'много бродит и чаще находит клады' },
+};
+const ACCS = {
+  bow:     { name: 'Бантик',   e: '🎀', price: 20,  lvl: 1 },
+  flower:  { name: 'Цветочек', e: '🌼', price: 20,  lvl: 1 },
+  scarf:   { name: 'Шарфик',   e: '🧣', price: 25,  lvl: 2 },
+  cap:     { name: 'Кепка',    e: '🧢', price: 30,  lvl: 2 },
+  glasses: { name: 'Очки',     e: '👓', price: 35,  lvl: 3 },
+  tophat:  { name: 'Цилиндр',  e: '🎩', price: 45,  lvl: 4 },
+  crown:   { name: 'Корона',   e: '👑', price: 120, lvl: 6 },
+};
+const TOY_LVL = { house: 1, ball: 1, tunnel: 1, sand: 2, wheel: 2, slide: 3, swing: 4 };
+const HAM_LVL = [1, 1, 1, 2, 3, 5]; // нужный уровень для N-го по счёту хомяка
+const LVL_XP = [0, 30, 80, 150, 240, 350, 480, 630, 800, 1000, 1250, 1550, 1900];
 const NAMES = ['Пушок','Бублик','Хрюша','Кнопка','Пончик','Семечка','Тыковка','Зефирка','Булочка','Ириска','Шарик','Персик','Орешек','Крошка','Мармелад','Пирожок','Сырник','Фунтик','Бусинка','Кексик'];
 
 const FOODS = {
@@ -270,18 +383,19 @@ const TOYS = {
 };
 
 // ============ state ============
-function newHamsterData(name) {
-  const f = pick(FURS);
+function newHamsterData(name, breed) {
+  const f = breed || pick(BREEDS.filter(b => b.rarity === 0));
   return {
     id: Math.random().toString(36).slice(2, 9),
     name: name || pick(NAMES),
-    furName: f.n, fur: f.fur, belly: f.belly,
+    breed: f.id, furName: f.name, fur: f.fur, belly: f.belly,
+    trait: pick(Object.keys(TRAITS)), acc: null, wish: null,
     hunger: rand(70, 90), thirst: rand(70, 90), fun: rand(60, 80), energy: rand(70, 90), health: 100,
-    bornDay: 1, love: 0,
+    bornDay: 1, bornAt: -99999, love: 0,
   };
 }
 function defaultState() {
-  const a = newHamsterData('Пушок'), b = newHamsterData('Кнопка');
+  const a = newHamsterData('Пушок', BREED.gold), b = newHamsterData('Кнопка', pick([BREED.cream, BREED.grey, BREED.ginger, BREED.choco]));
   return {
     v: 1, coins: 60, day: 1, minutes: 8 * 60, speed: 1,
     food: 50, water: 90, dirt: 0,
@@ -294,21 +408,37 @@ function defaultState() {
     muted: false,
     quests: null,
     decor: { owned: ['tray_mint', 'bed_wood'], tray: 'mint', bed: 'wood' },
-    totals: { feed: 0, pet: 0, seeds: 0, walks: 0 },
+    totals: { feed: 0, pet: 0, seeds: 0, walks: 0, treasure: 0, wishes: 0, poop: 0, treats: 0 },
+    xp: 0, accs: [], album: [], ach: {}, guide: 0, lastSeen: 0,
   };
 }
 let state;
 try { state = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { state = null; }
 if (!state || state.v !== 1 || !Array.isArray(state.hamsters)) state = defaultState();
+const oldSave = state.xp === undefined && state.seenHelp;
+if (state.guide === undefined && state.seenHelp) state.guide = 99; // старым игрокам обучение не нужно
 const def = defaultState();
 for (const k in def) if (state[k] === undefined) state[k] = def[k];
 for (const k in def.inv) if (state.inv[k] === undefined) state.inv[k] = 0;
+for (const k in def.totals) if (state.totals[k] === undefined) state.totals[k] = 0;
+if (oldSave) state.xp = clamp((state.day - 1) * 30 + (state.toys.length - 1) * 20 + (state.hamsters.length - 2) * 25, 0, 350); // старым игрокам — уровень по заслугам
+// миграция старых сохранений: породы, характеры, альбом
+state.hamsters.forEach(d => {
+  if (!d.breed || !BREED[d.breed]) d.breed = OLD_FUR[d.furName] || 'gold';
+  const b = BREED[d.breed]; d.fur = b.fur; d.belly = b.belly; d.furName = b.name;
+  if (!d.trait || !TRAITS[d.trait]) d.trait = pick(Object.keys(TRAITS));
+  if (d.bornAt === undefined) d.bornAt = -99999;
+  if (d.acc && !ACCS[d.acc]) d.acc = null;
+  if (!state.album.includes(d.breed)) state.album.push(d.breed);
+});
+const QS = new URLSearchParams(location.search);
+const gameNow = () => state.day * 1440 + state.minutes;
 let resetting = false;
-function save() { if (resetting) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {} }
+function save() { if (resetting) return; state.lastSeen = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {} }
 
 // ============ renderer / scene ============
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.setPixelRatio(Math.min(devicePixelRatio, QS.get('q') === 'high' ? 2 : 1.75));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -347,6 +477,8 @@ scene.add(sun);
 const lamp = new THREE.PointLight(0xffb060, 0, 40, 1.2);
 lamp.position.set(-12.5, 7.2, -6);
 scene.add(lamp);
+// мягкий свет окружения: металл, стекло и пластик выглядят объёмнее
+try { scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.4; } catch (e) {}
 
 // ============ textures ============
 function canvasTex(w, h, draw, repeat) {
@@ -414,42 +546,184 @@ const woodMat = M(0xc89b6d);
 
 // ============ room ============
 const room = new THREE.Group(); scene.add(room);
+const rugM = new THREE.MeshLambertMaterial({ map: rugTex, emissive: 0xffffff, emissiveMap: rugTex, emissiveIntensity: 0.3 });
+const wallM = new THREE.MeshLambertMaterial({ map: wallTex, emissive: 0xffffff, emissiveMap: wallTex, emissiveIntensity: 0.3 }); // матовые поверхности — дешёвый материал (важно для телефонов)
 {
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(44, 32), new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.75 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(44, 32), new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.6 }));
   floor.rotation.x = -Math.PI / 2; floor.position.z = 2; floor.receiveShadow = true; room.add(floor);
-  const wallM = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.95 });
   const back = new THREE.Mesh(new THREE.PlaneGeometry(44, 16), wallM); back.position.set(0, 8, -10); back.receiveShadow = true; room.add(back);
   const left = new THREE.Mesh(new THREE.PlaneGeometry(32, 16), wallM); left.rotation.y = Math.PI / 2; left.position.set(-18, 8, 2); left.receiveShadow = true; room.add(left);
   const skirt = M(0xfffaf2);
   const s1 = new THREE.Mesh(new THREE.BoxGeometry(44, 0.5, 0.15), skirt); s1.position.set(0, 0.25, -9.95); room.add(s1);
   const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.5, 32), skirt); s2.position.set(-17.95, 0.25, 2); room.add(s2);
-  const rug = new THREE.Mesh(new THREE.CircleGeometry(9, 64), new THREE.MeshStandardMaterial({ map: rugTex, roughness: 1 }));
+  const rug = new THREE.Mesh(new THREE.CircleGeometry(9, 64), rugM);
   rug.rotation.x = -Math.PI / 2; rug.scale.set(1.25, 0.85, 1); rug.position.set(0, 0.01, 0.5); rug.receiveShadow = true; room.add(rug);
 }
-// окно
-const skyMat = new THREE.MeshBasicMaterial({ color: 0x9fd8ff });
+// --- окно с живым пейзажем ---
+const winCanvas = document.createElement('canvas'); winCanvas.width = 320; winCanvas.height = 224;
+const wctx = winCanvas.getContext('2d');
+const winTex = new THREE.CanvasTexture(winCanvas); winTex.colorSpace = THREE.SRGBColorSpace;
+const SKY = [[0, '#0b1030', '#1c2a52'], [5, '#1a2452', '#4a4a7a'], [6.5, '#5a7ac0', '#ffb38a'], [8, '#6ec0ff', '#d8f0ff'], [13, '#4aa8f0', '#c8ecff'], [17.5, '#6aa8e8', '#ffe0b0'], [19.5, '#5a5aa8', '#ff8f5a'], [21, '#1c2456', '#5a3a6a'], [22.5, '#0b1030', '#1c2a52'], [24, '#0b1030', '#1c2a52']];
+const cA = new THREE.Color(), cB = new THREE.Color();
+const mixHex = (a, b, t) => '#' + cA.set(a).lerp(cB.set(b), t).getHexString();
+const winStars = Array.from({ length: 46 }, () => [Math.random() * 320, Math.random() * 130, rand(0.5, 1.5), Math.random() * 6]);
+const winClouds = Array.from({ length: 4 }, (_, i) => ({ x: Math.random() * 400, y: 25 + i * 22 + Math.random() * 10, s: rand(0.7, 1.3), v: rand(2, 5) }));
+function nightFactor(h) { return h < 5 ? 1 : h < 7 ? (7 - h) / 2 : h < 19.5 ? 0 : h < 21.5 ? (h - 19.5) / 2 : 1; }
+function drawWindow(h, t) {
+  const W = 320, H = 224, x = wctx;
+  let i = 0; while (i < SKY.length - 2 && h >= SKY[i + 1][0]) i++;
+  const k = clamp((h - SKY[i][0]) / (SKY[i + 1][0] - SKY[i][0]), 0, 1);
+  const skyTop = mixHex(SKY[i][1], SKY[i + 1][1], k);
+  const g = x.createLinearGradient(0, 0, 0, H * 0.8);
+  g.addColorStop(0, skyTop); g.addColorStop(1, mixHex(SKY[i][2], SKY[i + 1][2], k));
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const nf = nightFactor(h);
+  if (nf > 0.05) { x.fillStyle = '#fff'; for (const s of winStars) { x.globalAlpha = nf * (0.55 + 0.45 * Math.sin(t * 1.7 + s[3])); x.beginPath(); x.arc(s[0], s[1], s[2], 0, 7); x.fill(); } x.globalAlpha = 1; }
+  if (h > 5.5 && h < 20.5) { // солнце
+    const p = (h - 5.5) / 15, sx = 20 + p * 280, sy = 170 - Math.sin(p * Math.PI) * 150;
+    const rg = x.createRadialGradient(sx, sy, 4, sx, sy, 46); rg.addColorStop(0, 'rgba(255,244,190,.95)'); rg.addColorStop(1, 'rgba(255,230,150,0)');
+    x.fillStyle = rg; x.fillRect(sx - 50, sy - 50, 100, 100);
+    x.fillStyle = p < 0.12 || p > 0.88 ? '#ffb46a' : '#fff6c8'; x.beginPath(); x.arc(sx, sy, 15, 0, 7); x.fill();
+  }
+  if (h >= 19.5 || h < 6.5) { // луна
+    const p = ((h + 24 - 19.5) % 24) / 11, mx = 20 + p * 280, my = 160 - Math.sin(p * Math.PI) * 125;
+    x.globalAlpha = Math.min(1, nf + 0.2); x.fillStyle = '#f6f2dc'; x.beginPath(); x.arc(mx, my, 13, 0, 7); x.fill();
+    x.fillStyle = skyTop; x.beginPath(); x.arc(mx + 6, my - 3, 11, 0, 7); x.fill(); x.globalAlpha = 1;
+  }
+  for (const c of winClouds) { // облака
+    const cx = (c.x + t * c.v) % 420 - 50; x.fillStyle = mixHex('#ffffff', '#3a4468', nf); x.globalAlpha = 0.85 - nf * 0.35;
+    for (const [dx, dy, r] of [[0, 0, 14], [14, -6, 17], [30, 0, 13], [15, 4, 15]]) { x.beginPath(); x.arc(cx + dx * c.s, c.y + dy * c.s, r * c.s, 0, 7); x.fill(); }
+  }
+  x.globalAlpha = 1;
+  x.fillStyle = mixHex('#a8dba0', '#1f3b40', nf); x.beginPath(); x.moveTo(0, 170); x.quadraticCurveTo(80, 120, 170, 160); x.quadraticCurveTo(250, 190, 320, 140); x.lineTo(320, H); x.lineTo(0, H); x.fill();
+  x.fillStyle = mixHex('#f2d7b6', '#2a2a36', nf); x.fillRect(60, 158, 34, 24); // домик вдали
+  x.fillStyle = mixHex('#c8553d', '#2a1a1c', nf); x.beginPath(); x.moveTo(54, 160); x.lineTo(77, 142); x.lineTo(100, 160); x.fill();
+  x.fillStyle = nf > 0.5 ? '#ffd66b' : '#8ecdf7'; x.fillRect(72, 164, 9, 9);
+  x.fillStyle = mixHex('#6fbf73', '#152a2e', nf); x.beginPath(); x.moveTo(0, 195); x.quadraticCurveTo(110, 165, 210, 192); x.quadraticCurveTo(270, 205, 320, 185); x.lineTo(320, H); x.lineTo(0, H); x.fill();
+  x.fillStyle = mixHex('#7a5230', '#1a1614', nf); x.fillRect(248, 150, 8, 44);
+  x.fillStyle = mixHex('#4f9e58', '#10221f', nf); for (const [dx, dy, r] of [[0, 0, 20], [-14, 10, 15], [14, 10, 15]]) { x.beginPath(); x.arc(252 + dx, 140 + dy, r, 0, 7); x.fill(); }
+  winTex.needsUpdate = true;
+}
 {
   const win = new THREE.Group(); win.position.set(7, 8, -9.93); room.add(win);
-  const sky = new THREE.Mesh(new THREE.PlaneGeometry(6, 4.2), skyMat); win.add(sky);
-  const fm = M(0xffffff);
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(6, 4.2), new THREE.MeshBasicMaterial({ map: winTex })); win.add(sky);
+  const fm = M(0xffffff, { roughness: 0.5 });
   [[0, 2.2, 6.6, 0.3], [0, -2.2, 6.6, 0.3], [-3.15, 0, 0.3, 4.6], [3.15, 0, 0.3, 4.6], [0, 0, 0.18, 4.2], [0, 0, 6, 0.18]].forEach(([x, y, w, h]) => {
     const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.2), fm); b.position.set(x, y, 0.05); win.add(b);
   });
-  const sill = new THREE.Mesh(new THREE.BoxGeometry(7, 0.2, 0.7), fm); sill.position.set(0, -2.45, 0.3); win.add(sill);
-  // солнце/луна в окне
-  const orb = new THREE.Mesh(new THREE.CircleGeometry(0.45, 24), new THREE.MeshBasicMaterial({ color: 0xfff3a0 }));
-  orb.position.set(1.6, 1, 0.01); win.add(orb); win.userData.orb = orb;
-  room.userData.win = win;
+  const sill = new THREE.Mesh(new THREE.BoxGeometry(7, 0.2, 0.8), fm); sill.position.set(0, -2.45, 0.35); sill.castShadow = true; win.add(sill);
+  // цветок на подоконнике
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.22, 0.45, 14), M(0x6bb5ff)); pot.position.set(-2.1, -2.12, 0.4); win.add(pot);
+  for (let i = 0; i < 6; i++) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), M(0x58b368)); const a = i / 6 * 6.28; l.scale.set(0.6, 1.5, 0.4); l.position.set(-2.1 + Math.cos(a) * 0.18, -1.65, 0.4 + Math.sin(a) * 0.18); l.rotation.z = Math.cos(a) * 0.5; win.add(l); }
+  const fl = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), M(0xff6b9d)); fl.position.set(-2.1, -1.3, 0.4); win.add(fl);
+  // шторы
+  const cg = new THREE.PlaneGeometry(1.7, 5.5, 16, 1), pa = cg.attributes.position;
+  for (let i = 0; i < pa.count; i++) pa.setZ(i, Math.sin(pa.getX(i) * 11) * 0.13);
+  cg.computeVertexNormals();
+  const cm = new THREE.MeshStandardMaterial({ color: 0xf6a192, roughness: 1, side: THREE.DoubleSide });
+  [-4.0, 4.0].forEach(x => { const c = new THREE.Mesh(cg, cm); c.position.set(x, -0.15, 0.45); c.castShadow = true; win.add(c); });
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 10.4, 8), M(0x8a5a3c)); rod.rotation.z = Math.PI / 2; rod.position.set(0, 2.68, 0.5); win.add(rod);
+  [-5.2, 5.2].forEach(x => { const b = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), M(0x8a5a3c)); b.position.set(x, 2.68, 0.5); win.add(b); });
+}
+// --- луч солнца из окна, пятно света на полу и пылинки ---
+function quad(a, b, c, d) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([a, b, c, a, c, d].flatMap(v => [v.x, v.y, v.z]), 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0], 2));
+  return g;
+}
+const shaftTex = canvasTex(64, 128, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0.1)'); x.fillStyle = g; x.fillRect(0, 0, w, h); for (let i = 0; i < 9; i++) { x.clearRect(rand(0, w), 0, rand(1, 3), h); } x.clearRect(31, 0, 2, h); });
+const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, color: 0xfff0c0, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+const patchTex = canvasTex(128, 96, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.filter = 'blur(3px)'; x.fillStyle = '#fff'; x.fillRect(8, 8, 52, 36); x.fillRect(68, 8, 52, 36); x.fillRect(8, 52, 52, 36); x.fillRect(68, 52, 52, 36); });
+const patchMat = new THREE.MeshBasicMaterial({ map: patchTex, color: 0xffe6a8, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false });
+const SH = { t0: V(4, 10.1, -9.8), t1: V(10, 10.1, -9.8), b0: V(4, 5.9, -9.8), b1: V(10, 5.9, -9.8), ft0: V(1.5, 0.03, -2.7), ft1: V(7.5, 0.03, -2.7), fb0: V(1.5, 0.03, -6.5), fb1: V(7.5, 0.03, -6.5) };
+room.add(new THREE.Mesh(quad(SH.t0, SH.t1, SH.ft1, SH.ft0), shaftMat), new THREE.Mesh(quad(SH.b0, SH.b1, SH.fb1, SH.fb0), shaftMat));
+{ const p = new THREE.Mesh(quad(SH.fb0, SH.fb1, SH.ft1, SH.ft0), patchMat); p.renderOrder = 1; room.add(p); }
+const DUST_N = 70, dustP = [];
+const dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(DUST_N * 3), 3));
+for (let i = 0; i < DUST_N; i++) dustP.push({ u: Math.random(), s: Math.random(), w: Math.random(), v: rand(0.006, 0.02), ph: Math.random() * 6 });
+const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ size: 0.075, color: 0xfff4d0, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+room.add(dust);
+function updateDust(dt, t) {
+  const pa = dustGeo.attributes.position;
+  for (let i = 0; i < DUST_N; i++) {
+    const d = dustP[i]; d.s = (d.s + dt * d.v) % 1;
+    const u = d.u + Math.sin(t * 0.3 + d.ph) * 0.03, w = d.w;
+    const bx = lerp(4, 1.5, d.s) + 6 * u, by = lerp(5.9, 0.03, d.s), bz = lerp(-9.8, -6.5, d.s);
+    const ty = lerp(10.1, 0.03, d.s), tz = lerp(-9.8, -2.7, d.s);
+    pa.setXYZ(i, bx, lerp(by, ty, w) + Math.sin(t * 0.5 + d.ph) * 0.08, lerp(bz, tz, w));
+  }
+  pa.needsUpdate = true;
+}
+// --- настенные часы (показывают игровое время) ---
+const hourHand = new THREE.Group(), minHand = new THREE.Group();
+{
+  const g = new THREE.Group(); g.position.set(-0.6, 10.4, -9.9); room.add(g);
+  const tex = canvasTex(256, 256, (x, w) => {
+    x.fillStyle = '#fffdf7'; x.fillRect(0, 0, w, w); x.translate(128, 128);
+    for (let i = 0; i < 12; i++) { x.save(); x.rotate(i / 12 * Math.PI * 2); x.fillStyle = '#4a3426'; x.fillRect(-3, -112, 6, i % 3 ? 12 : 22); x.restore(); }
+    x.fillStyle = '#4a3426'; x.font = 'bold 34px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    [['12', 0, -74], ['3', 76, 2], ['6', 0, 78], ['9', -76, 2]].forEach(([s, a, b]) => x.fillText(s, a, b));
+  });
+  const face = new THREE.Mesh(new THREE.CircleGeometry(1.05, 40), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 })); g.add(face);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.1, 10, 40), M(0xe07a5f, { roughness: 0.4 })); g.add(rim);
+  const hm = M(0x4a3426);
+  const hh = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.56, 0.03), hm); hh.position.set(0, 0.24, 0.04); hourHand.add(hh);
+  const mh = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.84, 0.03), hm); mh.position.set(0, 0.38, 0.07); minHand.add(mh);
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), M(0xe07a5f)); dot.position.z = 0.08;
+  g.add(hourHand, minHand, dot);
+}
+// --- картины ---
+function picture(x, y, w, h, draw, frameCol) {
+  const g = new THREE.Group(); g.position.set(x, y, -9.9); room.add(g);
+  const fr = new THREE.Mesh(new THREE.BoxGeometry(w + 0.34, h + 0.34, 0.12), M(frameCol, { roughness: 0.5 })); fr.castShadow = true; g.add(fr);
+  const art = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: canvasTex(256, Math.round(256 * h / w), draw), roughness: 0.9 })); art.position.z = 0.07; g.add(art);
+}
+picture(-8.4, 8.9, 2.6, 3.0, (x, w, h) => { // портрет хомяка
+  x.fillStyle = '#bfe3d0'; x.fillRect(0, 0, w, h);
+  x.fillStyle = '#e0a45c'; x.beginPath(); x.ellipse(128, 190, 86, 92, 0, 0, 7); x.fill();
+  x.beginPath(); x.arc(70, 100, 26, 0, 7); x.arc(186, 100, 26, 0, 7); x.fill();
+  x.fillStyle = '#ffb3c1'; x.beginPath(); x.arc(70, 100, 14, 0, 7); x.arc(186, 100, 14, 0, 7); x.fill();
+  x.fillStyle = '#fff3e0'; x.beginPath(); x.ellipse(128, 222, 60, 52, 0, 0, 7); x.fill();
+  x.fillStyle = '#222'; x.beginPath(); x.arc(98, 170, 10, 0, 7); x.arc(158, 170, 10, 0, 7); x.fill();
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(101, 166, 3.5, 0, 7); x.arc(161, 166, 3.5, 0, 7); x.fill();
+  x.fillStyle = '#ff8fa3'; x.beginPath(); x.ellipse(128, 194, 9, 6, 0, 0, 7); x.fill();
+  x.strokeStyle = '#7a5230'; x.lineWidth = 3; x.beginPath(); x.moveTo(128, 200); x.lineTo(128, 210); x.moveTo(128, 210); x.quadraticCurveTo(116, 220, 108, 210); x.moveTo(128, 210); x.quadraticCurveTo(140, 220, 148, 210); x.stroke();
+}, 0xa77850);
+picture(-5.3, 7.6, 1.8, 1.8, (x, w, h) => { // подсолнух
+  x.fillStyle = '#cfeaff'; x.fillRect(0, 0, w, h); x.fillStyle = '#8fce8a'; x.fillRect(0, 200, w, 56);
+  x.strokeStyle = '#3f8f4a'; x.lineWidth = 10; x.beginPath(); x.moveTo(128, 250); x.lineTo(128, 130); x.stroke();
+  x.fillStyle = '#ffc93c'; for (let i = 0; i < 14; i++) { x.save(); x.translate(128, 110); x.rotate(i / 14 * 6.283); x.beginPath(); x.ellipse(0, -52, 14, 34, 0, 0, 7); x.fill(); x.restore(); }
+  x.fillStyle = '#6b4226'; x.beginPath(); x.arc(128, 110, 34, 0, 7); x.fill();
+}, 0xfffaf2);
+// --- гирлянда ---
+const FL_N = 26, FL_COLS = [0xff6b6b, 0xffd166, 0x6bd6a8, 0x6bb5ff, 0xf497da].map(c => new THREE.Color(c));
+const flBulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshBasicMaterial(), FL_N);
+const flGlow = new THREE.InstancedMesh(new THREE.SphereGeometry(0.36, 8, 6), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }), FL_N);
+{
+  const pts = [], m = new THREE.Matrix4();
+  for (let i = 0; i < FL_N; i++) { const f = i / (FL_N - 1); const p = V(-17 + f * 19.6, 13.7 - Math.abs(Math.sin(f * Math.PI * 3)) * 0.9, -9.8); pts.push(p); m.makeTranslation(p.x, p.y - 0.12, p.z); flBulbs.setMatrixAt(i, m); flGlow.setMatrixAt(i, m); flBulbs.setColorAt(i, FL_COLS[i % 5]); flGlow.setColorAt(i, FL_COLS[i % 5]); }
+  room.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x4a3a2c })), flBulbs, flGlow);
+}
+const flC = new THREE.Color();
+function updateFairy(t, night) {
+  for (let i = 0; i < FL_N; i++) {
+    const br = night > 0.05 ? (0.7 + 0.3 * Math.sin(t * 2.2 + i * 1.7)) * (0.45 + 0.55 * night) : 0.45;
+    flBulbs.setColorAt(i, flC.copy(FL_COLS[i % 5]).multiplyScalar(br));
+    flGlow.setColorAt(i, flC.copy(FL_COLS[i % 5]).multiplyScalar(night * br));
+  }
+  flBulbs.instanceColor.needsUpdate = true; flGlow.instanceColor.needsUpdate = true;
 }
 // растение
 {
   const g = new THREE.Group(); g.position.set(-14.5, 0, -7); room.add(g);
   const pot = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.75, 1.6, 20), M(0xd9734e)); pot.position.y = 0.8; pot.castShadow = true; g.add(pot);
-  const leafM = M(0x5aa55a);
-  for (let i = 0; i < 9; i++) {
-    const l = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), leafM);
-    const a = i / 9 * Math.PI * 2; l.scale.set(0.5, 1.6, 0.25);
-    l.position.set(Math.cos(a) * 0.6, 2.6 + (i % 3) * 0.3, Math.sin(a) * 0.6); l.rotation.set(Math.sin(a) * 0.6, -a, Math.cos(a) * 0.6);
+  const soil = new THREE.Mesh(new THREE.CircleGeometry(0.93, 20), M(0x4a3426)); soil.rotation.x = -Math.PI / 2; soil.position.y = 1.56; g.add(soil);
+  const leafM = M(0x5aa55a), leafM2 = M(0x7cc47a);
+  for (let i = 0; i < 12; i++) {
+    const l = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), i % 2 ? leafM : leafM2);
+    const a = i / 12 * Math.PI * 2, r = 0.45 + (i % 3) * 0.22; l.scale.set(0.5, 1.7, 0.22);
+    l.position.set(Math.cos(a) * r, 2.5 + (i % 4) * 0.28, Math.sin(a) * r); l.rotation.set(Math.sin(a) * 0.55, -a, Math.cos(a) * 0.55);
     l.castShadow = true; g.add(l);
   }
 }
@@ -471,6 +745,25 @@ const skyMat = new THREE.MeshBasicMaterial({ color: 0x9fd8ff });
     const b = new THREE.Mesh(new THREE.BoxGeometry(0.42, h, 0.9), M(pick(cols)));
     b.position.set(-2.0 + i * 0.5, 0.35 + r * 1.9 + h / 2, 0.3); g.add(b);
   }
+  // мячик и кубок на полке
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.14, 0.5, 12), M(0xffc83d, { metalness: 0.8, roughness: 0.25 })); cup.position.set(1.6, 4.3, 0); g.add(cup);
+  const gl = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), M(0x6bb5ff, { roughness: 0.3 })); gl.position.set(-1.4, 4.42, 0); g.add(gl);
+}
+// пуфик и кубики (препятствия на прогулке)
+{
+  const p = new THREE.Group(); p.position.set(12.5, 0, 5.5); room.add(p);
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.6, 1.0, 28), M(0xf2a65a, { roughness: 1 })); b.position.y = 0.5; b.castShadow = true; b.receiveShadow = true; p.add(b);
+  const top = new THREE.Mesh(new THREE.SphereGeometry(1.5, 24, 12), M(0xf7c08a, { roughness: 1 })); top.scale.y = 0.28; top.position.y = 1.0; top.castShadow = true; p.add(top);
+  const bl = [[-11.95, 0.45, 6.45, 0xef476f, 0.2], [-10.95, 0.45, 5.95, 0x3a86ff, -0.3], [-11.45, 1.35, 6.2, 0xffd166, 0.5]];
+  bl.forEach(([x, y, z, c, r]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), M(c, { roughness: 0.5 })); m.position.set(x, y, z); m.rotation.y = r; m.castShadow = true; m.receiveShadow = true; room.add(m); });
+}
+// полочка на левой стене
+{
+  const g = new THREE.Group(); g.position.set(-17.5, 7.4, 3); room.add(g);
+  const pl = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 4.2), M(0xa77850)); pl.castShadow = true; g.add(pl);
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 0.45, 12), M(0xfffaf2)); pot.position.set(0, 0.28, -1.4); g.add(pot);
+  const cactus = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), M(0x4f9e58)); cactus.scale.y = 1.6; cactus.position.set(0, 0.85, -1.4); g.add(cactus);
+  [[0.2, 0xe76f51], [0.62, 0x2a9d8f], [1.0, 0xe9c46a]].forEach(([z, c], i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.9 + i * 0.12, 0.3), M(c)); b.position.set(0, 0.5 + i * 0.06, z); g.add(b); });
 }
 
 // ============ cage ============
@@ -520,6 +813,17 @@ const cage = new THREE.Group(); scene.add(cage);
   // ручка
   const handle = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.06, 8, 24, Math.PI), rimM); handle.position.set(0, CAGE.h, 0); cage.add(handle);
 }
+
+// объёмные хлопья подстилки
+const FLAKES = 380;
+const flakes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.014, 0.08), new THREE.MeshStandardMaterial({ roughness: 1 }), FLAKES);
+{
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  for (let i = 0; i < FLAKES; i++) { m.compose(V(rand(-4.85, 4.85), FLOOR_Y + rand(0.006, 0.03), rand(-2.85, 2.85)), q.setFromEuler(e.set(rand(-0.25, 0.25), rand(0, 6.28), rand(-0.25, 0.25))), V(rand(0.6, 1.3), 1, rand(0.7, 1.2))); flakes.setMatrixAt(i, m); }
+  flakes.receiveShadow = true; cage.add(flakes);
+}
+function colorFlakes(cols) { const c = new THREE.Color(); for (let i = 0; i < FLAKES; i++) flakes.setColorAt(i, c.set(pick(cols))); flakes.instanceColor.needsUpdate = true; }
+colorFlakes(BEDS.wood.cols);
 
 // ---- миска ----
 const BOWL = V(-3.6, FLOOR_Y, 1.7);
@@ -692,45 +996,111 @@ function removePoop(mesh) {
 function cleanliness() { return clamp(100 - state.poops.length * 6 - state.dirt, 0, 100); }
 
 // ============ hamster model ============
-const sphereGeo = new THREE.SphereGeometry(1, 24, 16);
+const sphereGeo = new THREE.SphereGeometry(1, 28, 18);
 const smallSphere = new THREE.SphereGeometry(1, 12, 8);
 const pinkMat = M(0xffb3c1, { roughness: 0.6 });
-const blackMat = M(0x111111, { roughness: 0.2 });
+const blackMat = M(0x0c0c0e, { roughness: 0.08 });
 const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const hitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false });
+const rgb = c => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const furTexCache = {};
+// процедурная шёрстка: цвет каждого пикселя считается по точке на сфере (x вбок, y вверх, z вперёд)
+function furTexture(breed, part, seed) {
+  const key = breed.id + part + (breed.pattern === 'spots' ? seed : '');
+  if (furTexCache[key]) return furTexCache[key];
+  const W = 128, H = 64, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d'), img = ctx.createImageData(W, H), D = img.data;
+  const fur = rgb(breed.fur), bel = rgb(breed.belly), acc = rgb(breed.accent ?? 0x222222), P = breed.pattern;
+  let s = 7; for (const ch of String(seed)) s = (s * 31 + ch.charCodeAt(0)) >>> 0;
+  const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const spots = []; for (let i = 0; i < 7; i++) { const a = rnd() * 6.28, yy = rnd() * 1.1 - 0.1, r = Math.sqrt(Math.max(0, 1 - yy * yy)); spots.push([Math.cos(a) * r, yy, Math.sin(a) * r, 0.84 + rnd() * 0.1]); }
+  for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+    const th = (py + 0.5) / H * Math.PI, ph = (px + 0.5) / W * Math.PI * 2;
+    const x = -Math.cos(ph) * Math.sin(th), y = Math.cos(th), z = Math.sin(ph) * Math.sin(th);
+    let col = fur;
+    if (part === 'body') {
+      if (P === 'band') col = mix3(col, bel, smooth(0.32, 0.18, Math.abs(z - 0.05)));
+      if (P === 'panda') col = mix3(col, bel, smooth(0.42, 0.3, Math.abs(z - 0.1)));
+      if (P === 'stripe') col = mix3(col, acc, smooth(0.14, 0.05, Math.abs(x)) * smooth(0.1, 0.5, y));
+      if (P === 'points') col = mix3(col, acc, smooth(-0.45, -0.9, z) * 0.85);
+      if (P === 'spots') for (const sp of spots) col = mix3(col, acc, smooth(sp[3] - 0.03, sp[3] + 0.02, x * sp[0] + y * sp[1] + z * sp[2]));
+      col = mix3(col, bel, smooth(-0.1, -0.5, y));                                 // пузико
+      col = mix3(col, bel, smooth(0.55, 0.9, z) * smooth(0.3, -0.2, y) * 0.8);       // грудка
+    } else {
+      if (P === 'stripe') col = mix3(col, acc, smooth(0.11, 0.04, Math.abs(x)) * smooth(0.2, 0.6, y) * smooth(0.75, 0.4, z));
+      if (P === 'panda' || P === 'band') col = mix3(col, bel, smooth(0.17, 0.07, Math.abs(x)) * smooth(-0.1, 0.4, z) * smooth(-0.3, 0.1, y));
+      if (P === 'points') col = mix3(col, acc, smooth(0.45, 0.85, z) * smooth(0.5, -0.1, y) * 0.9);
+      if (P === 'spots') for (const sp of spots.slice(0, 3)) col = mix3(col, acc, smooth(sp[3] - 0.03, sp[3] + 0.02, x * sp[0] + Math.abs(y) * sp[1] + z * sp[2]));
+      if (P !== 'points') col = mix3(col, bel, smooth(0.45, 0.8, z) * smooth(0.25, -0.15, y)); // мордочка
+      col = mix3(col, bel, smooth(-0.35, -0.75, y));                               // подбородок
+    }
+    const n = 1 + (Math.random() - 0.5) * 0.08 - smooth(0.5, 1, y) * 0.06;
+    const i = (py * W + px) * 4; D[i] = col[0] * n; D[i + 1] = col[1] * n; D[i + 2] = col[2] * n; D[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return furTexCache[key] = t;
+}
 
 function buildHamsterMesh(d) {
+  const breed = BREED[d.breed] || BREEDS[0];
   const root = new THREE.Group();
   const inner = new THREE.Group(); root.add(inner);
-  const furM = M(d.fur, { roughness: 0.95 }), bellyM = M(d.belly, { roughness: 0.95 });
+  const mo = breed.pattern === 'shiny' ? { roughness: 0.32, metalness: 0.5, emissive: 0x6a4300, emissiveIntensity: 0.4 } : { roughness: 0.95 };
+  const bodyM = new THREE.MeshStandardMaterial({ map: furTexture(breed, 'body', d.id), ...mo });
+  const headM = new THREE.MeshStandardMaterial({ map: furTexture(breed, 'head', d.id), ...mo });
+  const furM = M(breed.fur, mo), bellyM = M(breed.belly, mo);
+  const earM = M(breed.pattern === 'points' ? breed.accent : breed.fur, mo);
+  const cheekM = breed.pattern === 'points' ? furM : bellyM;
   const sp = (mat, sx, sy, sz, x, y, z, geo = sphereGeo) => { const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = true; return m; };
-  const body = sp(furM, 0.42, 0.36, 0.52, 0, 0.36, 0); inner.add(body);
-  const belly = sp(bellyM, 0.37, 0.3, 0.47, 0, 0.29, 0.04); inner.add(belly);
-  if (d.furName === 'серый' || d.furName === 'чёрный' || Math.random() < 0.0) { inner.add(sp(bellyM, 0.2, 0.2, 0.22, 0.24, 0.52, -0.18)); }
-  const tail = sp(furM, 0.07, 0.06, 0.07, 0, 0.3, -0.52); inner.add(tail);
-  const head = new THREE.Group(); head.position.set(0, 0.5, 0.4); inner.add(head);
-  head.add(sp(furM, 0.31, 0.28, 0.3, 0, 0, 0));
-  const cheekL = sp(bellyM, 0.15, 0.13, 0.15, 0.16, -0.08, 0.1); const cheekR = sp(bellyM, 0.15, 0.13, 0.15, -0.16, -0.08, 0.1);
+  const body = sp(bodyM, 0.44, 0.38, 0.54, 0, 0.38, 0); inner.add(body);
+  const tail = sp(breed.pattern === 'points' ? earM : furM, 0.07, 0.06, 0.08, 0, 0.3, -0.53, smallSphere); inner.add(tail);
+  const neckG = new THREE.Group(); inner.add(neckG);
+  const head = new THREE.Group(); head.position.set(0, 0.52, 0.42); inner.add(head);
+  head.add(sp(headM, 0.33, 0.3, 0.32, 0, 0, 0));
+  const cheekL = sp(cheekM, 0.15, 0.13, 0.15, 0.17, -0.09, 0.11, smallSphere); const cheekR = sp(cheekM, 0.15, 0.13, 0.15, -0.17, -0.09, 0.11, smallSphere);
   head.add(cheekL, cheekR);
-  head.add(sp(bellyM, 0.12, 0.1, 0.1, 0, -0.07, 0.24));
-  const earL = new THREE.Group(); earL.position.set(0.18, 0.22, -0.02); head.add(earL);
-  earL.add(sp(furM, 0.1, 0.11, 0.04, 0, 0, 0)); earL.add(sp(pinkMat, 0.07, 0.08, 0.02, 0, 0, 0.02));
-  const earR = earL.clone(); earR.position.x = -0.18; head.add(earR);
-  const eyeL = new THREE.Group(); eyeL.position.set(0.14, 0.05, 0.24); head.add(eyeL);
-  eyeL.add(sp(blackMat, 0.055, 0.06, 0.05, 0, 0, 0, smallSphere)); const hl = sp(whiteMat, 0.017, 0.017, 0.017, 0.015, 0.02, 0.04, smallSphere); eyeL.add(hl);
-  const eyeR = eyeL.clone(); eyeR.position.x = -0.14; head.add(eyeR);
-  head.add(sp(pinkMat, 0.04, 0.03, 0.03, 0, -0.03, 0.31, smallSphere));
-  // усы
-  const wg = new THREE.BufferGeometry(); const wv = [];
-  [1, -1].forEach(s => { for (let i = -1; i <= 1; i++) { wv.push(s * 0.06, -0.05, 0.3, s * 0.32, -0.04 + i * 0.05, 0.28 - Math.abs(i) * 0.02); } });
-  wg.setAttribute('position', new THREE.Float32BufferAttribute(wv, 3));
-  head.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x8a7a70 })));
+  const earL = new THREE.Group(); earL.position.set(0.2, 0.23, -0.03); head.add(earL);
+  earL.add(sp(earM, 0.11, 0.12, 0.04, 0, 0, 0, smallSphere)); earL.add(sp(pinkMat, 0.075, 0.085, 0.02, 0, 0, 0.025, smallSphere));
+  earL.rotation.y = 0.35;
+  const earR = earL.clone(); earR.position.x = -0.2; earR.rotation.y = -0.35; head.add(earR);
+  const eyeL = new THREE.Group(); eyeL.position.set(0.15, 0.06, 0.255); head.add(eyeL);
+  eyeL.add(sp(blackMat, 0.064, 0.07, 0.055, 0, 0, 0, smallSphere));
+  eyeL.add(sp(whiteMat, 0.02, 0.02, 0.02, 0.018, 0.026, 0.043, smallSphere)); eyeL.add(sp(whiteMat, 0.01, 0.01, 0.01, -0.02, -0.018, 0.047, smallSphere));
+  const eyeR = eyeL.clone(); eyeR.position.x = -0.15; head.add(eyeR);
+  const nose = sp(pinkMat, 0.042, 0.032, 0.032, 0, -0.03, 0.325, smallSphere); head.add(nose);
+  // ротик и усы
+  const lg = new THREE.BufferGeometry();
+  const lv = [0, -0.06, 0.325, 0, -0.1, 0.31, 0, -0.1, 0.31, 0.045, -0.125, 0.295, 0, -0.1, 0.31, -0.045, -0.125, 0.295];
+  [1, -1].forEach(sg => { for (let i = -1; i <= 1; i++) lv.push(sg * 0.07, -0.06, 0.3, sg * 0.36, -0.05 + i * 0.06, 0.27 - Math.abs(i) * 0.02); });
+  lg.setAttribute('position', new THREE.Float32BufferAttribute(lv, 3));
+  head.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: breed.fur < 0x555555 ? 0xd8d0c8 : 0x6a5a50 })));
+  const accG = new THREE.Group(); head.add(accG);
   // лапки
   const legs = [];
-  [[0.2, 0.3], [-0.2, 0.3], [0.2, -0.28], [-0.2, -0.28]].forEach(([x, z]) => { const l = sp(pinkMat, 0.07, 0.05, 0.09, x, 0.04, z, smallSphere); inner.add(l); legs.push(l); });
+  [[0.21, 0.3], [-0.21, 0.3], [0.22, -0.28], [-0.22, -0.28]].forEach(([x, z]) => { const l = sp(pinkMat, 0.075, 0.05, 0.11, x, 0.045, z, smallSphere); inner.add(l); legs.push(l); });
   const arms = [];
-  [[0.15, 0.18, 0.45], [-0.15, 0.18, 0.45]].forEach(([x, y, z]) => { const a = sp(pinkMat, 0.055, 0.05, 0.06, x, y, z, smallSphere); inner.add(a); arms.push(a); });
-  root.traverse(o => { o.userData.hamRoot = root; });
-  return { root, inner, body, head, cheekL, cheekR, eyeL, eyeR, legs, arms, earL, earR, tail };
+  [[0.15, 0.2, 0.46], [-0.15, 0.2, 0.46]].forEach(([x, y, z]) => { const a = sp(pinkMat, 0.055, 0.05, 0.065, x, y, z, smallSphere); inner.add(a); arms.push(a); });
+  // невидимая зона нажатия — чтобы легко попадать пальцем
+  const hit = new THREE.Mesh(smallSphere, hitMat); hit.scale.setScalar(0.62); hit.position.set(0, 0.42, 0.1); root.add(hit);
+  return { root, inner, body, head, cheekL, cheekR, eyeL, eyeR, legs, arms, earL, earR, tail, nose, accG, neckG };
+}
+
+// наряды
+function buildAcc(id) {
+  const g = new THREE.Group();
+  const S = (geo, mat, x, y, z, sx = 1, sy = sx, sz = sx) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; g.add(m); return m; };
+  const cyl = new THREE.CylinderGeometry(1, 1, 1, 20);
+  if (id === 'bow') { const m = M(0xff5d8f, { roughness: 0.5 }); S(smallSphere, m, 0.11, 0.31, 0.03, 0.1, 0.075, 0.045).rotation.z = 0.5; S(smallSphere, m, 0.28, 0.25, 0.03, 0.1, 0.075, 0.045).rotation.z = -1.0; S(smallSphere, M(0xd43d6e), 0.2, 0.285, 0.04, 0.045); }
+  if (id === 'flower') { const c = [-0.19, 0.27, 0.07]; S(smallSphere, M(0xffc93c), c[0], c[1], c[2] + 0.025, 0.045); const pm = M(0xffffff, { roughness: 0.6 }); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; S(smallSphere, pm, c[0] + Math.cos(a) * 0.07, c[1] + Math.sin(a) * 0.07, c[2], 0.05, 0.05, 0.02); } }
+  if (id === 'cap') { const m = M(0x3a86ff, { roughness: 0.6 }); S(new THREE.SphereGeometry(1, 18, 8, 0, 6.283, 0, 1.571), m, 0, 0.16, -0.03, 0.3, 0.22, 0.3); S(new THREE.CylinderGeometry(1, 1, 1, 16, 1, false, -Math.PI / 2, Math.PI), m, 0, 0.18, 0.2, 0.22, 0.025, 0.2); S(smallSphere, M(0xffffff), 0, 0.385, -0.03, 0.035); }
+  if (id === 'tophat') { const m = M(0x222226, { roughness: 0.35 }); S(cyl, m, 0, 0.28, -0.03, 0.26, 0.025, 0.26); S(cyl, m, 0, 0.42, -0.03, 0.17, 0.27, 0.17); S(cyl, M(0xd62828), 0, 0.32, -0.03, 0.175, 0.05, 0.175); }
+  if (id === 'glasses') { const m = M(0x2b2b33, { roughness: 0.3 }); const tg = new THREE.TorusGeometry(0.082, 0.013, 6, 22); [0.15, -0.15].forEach(x => { S(tg, m, x, 0.06, 0.305).rotation.y = x > 0 ? 0.35 : -0.35; }); S(new THREE.BoxGeometry(0.13, 0.014, 0.014), m, 0, 0.075, 0.325); }
+  if (id === 'crown') { const m = M(0xffc83d, { metalness: 0.85, roughness: 0.22, side: THREE.DoubleSide }); S(new THREE.CylinderGeometry(1, 1, 1, 16, 1, true), m, 0, 0.32, -0.03, 0.16, 0.09, 0.16); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; S(new THREE.ConeGeometry(1, 1, 6), m, Math.cos(a) * 0.15, 0.4, -0.03 + Math.sin(a) * 0.15, 0.035, 0.09, 0.035); } S(smallSphere, M(0xe63946, { roughness: 0.15 }), 0, 0.33, 0.13, 0.032); }
+  if (id === 'scarf') { const m = M(0xe63946, { roughness: 0.85 }); S(new THREE.TorusGeometry(0.29, 0.065, 8, 22), m, 0, 0.44, 0.3).rotation.x = 1.25; S(new THREE.BoxGeometry(0.1, 0.24, 0.04), m, 0.15, 0.29, 0.5).rotation.z = 0.2; }
+  return g;
 }
 
 // ============ hamster logic ============
@@ -768,17 +1138,24 @@ class Hamster {
     this.d = d;
     this.m = buildHamsterMesh(d);
     this.root = this.m.root; this.root.userData.hamster = this;
-    this.root.scale.setScalar(0.92);
     this.pos = V(rand(-0.6, 0.2), FLOOR_Y, rand(0.1, 0.6));
     this.heading = rand(0, 6.28);
     this.steps = []; this.cur = null; this.anim = 'idle'; this.t = 0; this.phase = Math.random() * 10;
     this.cleanups = [];
     this.outside = false; this.petCd = 0;
+    this.setAcc(d.acc);
     cage.add(this.root);
     this.label = document.createElement('div'); this.label.className = 'hlabel'; labelsEl.appendChild(this.label);
     this.labelText = '';
   }
   dispose() { cage.remove(this.root); this.label.remove(); }
+  setAcc(id) {
+    const m = this.m; [m.accG, m.neckG].forEach(g => { while (g.children.length) g.remove(g.children[0]); });
+    this.d.acc = id && ACCS[id] ? id : null;
+    if (this.d.acc) (id === 'scarf' ? m.neckG : m.accG).add(buildAcc(id));
+  }
+  growth() { return clamp((gameNow() - (this.d.bornAt ?? -99999)) / 2880, 0, 1); } // малыш растёт 2 игровых дня
+  trait(k) { return this.d.trait === k; }
   mood() { const d = this.d; return (d.hunger + d.thirst + d.fun + d.energy + d.health) / 5; }
   moodEmoji() {
     if (this.cur && this.cur.act === 'sleep') return '😴';
@@ -796,20 +1173,43 @@ class Hamster {
   // ---------- decisions ----------
   decide() {
     this.bed = null; this.nook = null;
-    const d = this.d, night = isNight();
-    if (d.energy < 18 || (night && d.energy < 97 && Math.random() < 0.85)) return this.goSleep();
+    const d = this.d, night = isNight(), sleepy = this.trait('sleepy');
+    if (d.energy < (sleepy ? 28 : 18) || (night && d.energy < 97 && Math.random() < 0.85) || (sleepy && !night && d.energy < 55 && Math.random() < 0.2)) return this.goSleep();
     if (d.thirst < 45 && state.water > 1) return this.goDrink();
-    if ((d.hunger < 50 || (d.hunger < 85 && Math.random() < 0.15)) && state.food > 1) return this.goEat();
+    if ((d.hunger < 50 || (d.hunger < 85 && Math.random() < (this.trait('glutton') ? 0.35 : 0.15))) && state.food > 1) return this.goEat();
     if (d.thirst < 75 && state.water > 1 && Math.random() < 0.15) return this.goDrink();
-    const free = d.health < 35 ? [] : state.toys.filter(id => id !== 'house' && toyObjs[id] && !toyUser[id]);
-    if (d.health < 35 && Math.random() < 0.5) return this.steps = [{ k: 'act', act: 'idle', t: rand(3, 6) }];
-    const r = Math.random();
-    if (r < 0.45 && free.length && d.energy > 25) return this.goPlay(pick(free));
-    if (r < 0.58) return this.steps = [{ k: 'act', act: 'groom', t: rand(2, 4) }];
-    if (r < 0.7) return this.steps = [{ k: 'act', act: 'idle', t: rand(1.5, 4) }];
+    const sick = d.health < 35;
+    const free = sick ? [] : state.toys.filter(id => id !== 'house' && toyObjs[id] && !toyUser[id]);
+    if (sick && Math.random() < 0.5) return this.steps = [{ k: 'act', act: 'idle', t: rand(3, 6) }];
+    if (Math.random() < (this.trait('sporty') ? 0.6 : 0.4) && free.length && d.energy > 25) return this.goPlay(pick(free));
+    const q = Math.random();
+    const pDig = sick ? 0 : this.trait('explorer') ? 0.22 : 0.11, pSoc = sick ? 0 : 0.1, pGroom = this.trait('neat') ? 0.3 : 0.16;
+    if (q < pDig && this.goDig()) return;
+    if (q >= pDig && q < pDig + pSoc && this.goSocial()) return;
+    if (q < pDig + pSoc + pGroom) return this.steps = [{ k: 'act', act: 'groom', t: rand(2, 4) }];
+    if (q < pDig + pSoc + pGroom + 0.14) return this.steps = [{ k: 'act', act: 'idle', t: rand(1.5, 4) }];
     const tgt = freeTarget(this.pos);
     if (!tgt) return this.steps = [{ k: 'act', act: 'idle', t: rand(1.5, 3) }];
     return this.steps = [{ k: 'move', to: tgt }, { k: 'act', act: 'sniff', t: rand(0.8, 2) }];
+  }
+  goDig() {
+    const tgt = freeTarget(this.pos); if (!tgt) return false;
+    this.steps = [{ k: 'move', to: tgt }, { k: 'act', act: 'dig', t: rand(2.5, 4) }, { k: 'call', fn: () => {
+      if (Math.random() < (this.trait('explorer') ? 0.5 : 0.3)) spawnTreasure(clamp(this.pos.x + Math.sin(this.heading) * 0.5, IN.minX, IN.maxX), clamp(this.pos.z + Math.cos(this.heading) * 0.5, IN.minZ, IN.maxZ), this);
+    } }, { k: 'act', act: 'sniff', t: 1 }];
+    return true;
+  }
+  goSocial() { // подойти к другу и обнюхаться
+    const ok = o => o !== this && !o.outside && o.cur && o.cur.k === 'act' && ['idle', 'groom', 'sniff'].includes(o.cur.act) && o.pos.y < FLOOR_Y + 0.05;
+    const o = pick(hamsters.filter(ok)); if (!o) return false;
+    const dir = V(this.pos.x - o.pos.x, 0, this.pos.z - o.pos.z); if (dir.lengthSq() < 0.01) dir.set(1, 0, 0); dir.normalize();
+    const spot = o.pos.clone().addScaledVector(dir, 0.85); spot.y = FLOOR_Y;
+    spot.x = clamp(spot.x, IN.minX, IN.maxX); spot.z = clamp(spot.z, IN.minZ, IN.maxZ);
+    o.interrupt(); o.steps = [{ k: 'face', to: spot }, { k: 'act', act: 'idle', t: 4 }];
+    this.steps = [{ k: 'move', to: spot }, { k: 'face', to: o.pos.clone() }, { k: 'act', act: 'sniff', t: 2.2 }, { k: 'call', fn: () => {
+      this.d.fun = Math.min(100, this.d.fun + 5); o.d.fun = Math.min(100, o.d.fun + 5); floatText(hamWorld(this, 1.3), '💕', '#ff4d6d');
+    } }];
+    return true;
   }
   goEat() {
     const a = Math.random() * Math.PI * 2;
@@ -862,20 +1262,25 @@ class Hamster {
     const act = this.cur && this.cur.k === 'act' ? this.cur.act : null;
     const sleeping = act === 'sleep';
     const crowd = hamsters.length > 3 ? 1 + (hamsters.length - 3) * 0.08 : 1;
-    d.hunger -= gdt * (sleeping ? 0.045 : 0.09);
+    const T = d.trait;
+    d.hunger -= gdt * (sleeping ? 0.045 : 0.09) * (T === 'glutton' ? 1.35 : 1);
     d.thirst -= gdt * (sleeping ? 0.05 : 0.11);
     d.fun -= gdt * (sleeping ? 0.02 : 0.07 * crowd) * (state.toys.length <= 1 ? 1.4 : 1);
     if (sleeping) d.energy += gdt * (toyObjs.house ? 0.5 : 0.3);
-    else d.energy -= gdt * 0.06;
+    else d.energy -= gdt * 0.06 * (T === 'sleepy' ? 1.4 : T === 'sporty' ? 0.7 : 1);
     const clean = cleanliness();
+    if (T === 'neat' && clean < 50 && !sleeping) d.fun -= gdt * 0.05;
+    updateWishes(this, gdt);
     if (d.hunger < 8 || d.thirst < 8 || clean < 25) d.health -= gdt * 0.06;
     else if (d.hunger > 40 && d.thirst > 40 && clean > 50) d.health += gdt * 0.03;
-    if (!sleeping && !this.outside && Math.random() < gdt * 0.007) dropPoop(this.pos.x, this.pos.z);
+    if (!sleeping && !this.outside && Math.random() < gdt * 0.007 * (T === 'neat' ? 0.5 : 1)) dropPoop(this.pos.x, this.pos.z);
     // действия меняют нужды
     if (act === 'eat') { if (state.food > 0) { d.hunger += gdt * 1.1; state.food = Math.max(0, state.food - gdt * 0.35); } else this.cur.t = 0; }
     if (act === 'drink') { if (state.water > 0) { d.thirst += gdt * 1.6; state.water = Math.max(0, state.water - gdt * 0.3); } else this.cur.t = 0; }
-    if (act === 'wheel') { d.fun += gdt * 0.9; d.energy -= gdt * 0.25; }
-    if (act === 'swing' || act === 'ball' || act === 'happy') d.fun += gdt * 0.6;
+    const pf = T === 'sporty' ? 1.5 : 1;
+    if (act === 'wheel') { d.fun += gdt * 0.9 * pf; d.energy -= gdt * 0.25; }
+    if (act === 'swing' || act === 'ball' || act === 'happy') d.fun += gdt * 0.6 * pf;
+    if (act === 'dig') { d.fun += gdt * 0.3; if (Math.random() < dt * 10) burst(hamHead(this).setY(FLOOR_Y + 0.08), parseInt((BEDS[state.decor.bed] || BEDS.wood).cols[(Math.random() * 3) | 0].slice(1), 16), 2, { up: 2.2, spread: 1.3, size: 0.04 }); }
     if (act === 'sand') { d.fun += gdt * 0.5; d.health += gdt * 0.05; if (Math.random() < dt * 6) burst(this.pos.clone().add(V(0, 0.2, 0)), 0xefd9a6, 3, { up: 1.6, spread: 1.4, size: 0.035 }); }
     if (act === 'eat' && Math.random() < dt * 2) burst(hamHead(this), 0xc9a15c, 2, { up: 0.8, spread: 0.6, size: 0.03 });
     if (act === 'treat' && Math.random() < dt * 3) burst(hamHead(this), 0xffb347, 2, { up: 0.8, spread: 0.6, size: 0.03 });
@@ -935,9 +1340,12 @@ class Hamster {
     const m = this.m, t = (this.phase += dt);
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.heading;
+    const gk = this.growth();
+    this.root.scale.setScalar(lerp(0.62, 0.92, gk) * (this.outside ? 0.82 : 1));
+    m.head.scale.setScalar(lerp(1.22, 1, gk));
     const a = this.anim;
     // по умолчанию
-    let bob = 0, legSpd = 0, headY = 0.5, headRX = 0, eyeS = 1, cheek = 1, innerRX = 0, innerRZ = 0, sy = 1, armY = 0.18, armZ = 0.45;
+    let bob = 0, legSpd = 0, headY = 0.5, headRX = 0, eyeS = 1, cheek = 1, innerRX = 0, innerRZ = 0, sy = 1, armY = 0.2, armZ = 0.46;
     if (Math.random() < 0.004) this.blink = 0.15;
     if (this.blink > 0) { this.blink -= dt; eyeS = 0.15; }
     if (a === 'walk' || a === 'run' || a === 'wheel') { legSpd = a === 'walk' ? 14 : 26; bob = Math.abs(Math.sin(t * legSpd / 2)) * 0.04; }
@@ -952,6 +1360,8 @@ class Hamster {
     if (a === 'happy' || a === 'pet') { bob = Math.abs(Math.sin(t * 10)) * 0.18; eyeS = 0.3; }
     if (a === 'swing') { eyeS = 1; headRX = Math.sin(t * 2.6) * 0.15; }
     if (a === 'sand') { innerRZ = Math.sin(t * 6) * 1.1; bob = 0.05; }
+    if (a === 'dig') { innerRX = 0.3; headRX = 0.35; bob = Math.abs(Math.sin(t * 14)) * 0.03; armY = 0.12 + Math.abs(Math.sin(t * 17)) * 0.1; armZ = 0.54; }
+    m.nose.scale.x = 0.042 * (1 + (a === 'sniff' || a === 'idle' || a === 'dig' ? Math.sin(t * 22) * 0.14 : 0));
     m.inner.position.y = bob;
     m.inner.rotation.x = lerp(m.inner.rotation.x, innerRX, Math.min(1, dt * 8));
     m.inner.rotation.z = a === 'sand' ? innerRZ : lerp(m.inner.rotation.z, 0, Math.min(1, dt * 8));
@@ -966,19 +1376,19 @@ class Hamster {
   }
   updateLabel(selected) {
     let icon = '';
-    const d = this.d, a = this.anim;
+    const d = this.d, a = this.anim, zz = a === 'sleep' && !selected;
     if (a === 'sleep') icon = ' 💤';
     else if (d.health < 35) icon = ' 🤒';
     else if (d.hunger < 25) icon = ' 🍽️';
     else if (d.thirst < 25) icon = ' 💧';
     else if (d.fun < 25) icon = ' 😢';
     else if (a === 'eat') icon = ' 😋';
-    const txt = this.d.name + icon;
-    if (txt !== this.labelText) { this.label.textContent = txt; this.labelText = txt; }
-    this.label.classList.toggle('sel', selected);
+    const html = zz ? '💤' : (d.wish && WISHES[d.wish.type] ? `<span class="wish">${WISHES[d.wish.type].e}</span>` : '') + esc(d.name) + icon;
+    if (html !== this.labelText) { this.label.innerHTML = html; this.labelText = html; }
+    this.label.classList.toggle('sel', selected); this.label.classList.toggle('zz', zz);
     tmpV.set(0, a === 'sleep' ? 0.9 : 1.15, 0); this.root.localToWorld(tmpV);
     tmpV.project(camera);
-    if (tmpV.z > 1 || this.root.visible === false || (a === 'sleep' && !selected)) { this.label.style.display = 'none'; this.lvis = false; return; }
+    if (tmpV.z > 1 || this.root.visible === false) { this.label.style.display = 'none'; this.lvis = false; return; }
     this.label.style.display = '';
     this.lx = (tmpV.x * 0.5 + 0.5) * innerWidth; this.ly = (-tmpV.y * 0.5 + 0.5) * innerHeight; this.lvis = true;
   }
@@ -986,16 +1396,34 @@ class Hamster {
 state.hamsters.forEach(d => hamsters.push(new Hamster(d)));
 
 // раскладка подписей, чтобы не налезали друг на друга
+// хомяки не стоят друг в друге: мягко расталкиваем тех, кто на полу
+const SEP_OK = { idle: 1, sniff: 1, groom: 1, walk: 1, run: 1, dig: 1, happy: 1, pet: 1, treat: 1 };
+function separateHamsters(dt) {
+  const rs = blockers();
+  for (let i = 0; i < hamsters.length; i++) for (let j = i + 1; j < hamsters.length; j++) {
+    const a = hamsters[i], b = hamsters[j];
+    if (a.outside || b.outside || !SEP_OK[a.anim] || !SEP_OK[b.anim] || a.pos.y > FLOOR_Y + 0.03 || b.pos.y > FLOOR_Y + 0.03) continue;
+    let dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z; const d = Math.hypot(dx, dz), min = 0.72;
+    if (d >= min) continue;
+    if (d < 0.001) { dx = Math.cos(i * 2.4 + j); dz = Math.sin(i * 2.4 + j); } else { dx /= d; dz /= d; }
+    const push = Math.min((min - d) / 2, dt * 1.2);
+    [[a, -1], [b, 1]].forEach(([h, k]) => {
+      const x = clamp(h.pos.x + dx * push * k, IN.minX, IN.maxX), z = clamp(h.pos.z + dz * push * k, IN.minZ, IN.maxZ);
+      if (rs.some(r => inRect(x, z, r) && !inRect(h.pos.x, h.pos.z, r))) return; // не заталкивать в игрушки
+      h.pos.x = x; h.pos.z = z;
+    });
+  }
+}
 function layoutLabels() {
   const vis = hamsters.filter(h => h.lvis).sort((a, b) => b.ly - a.ly);
   const placed = [];
   for (const h of vis) {
-    let y = h.ly; const w = (h.label.offsetWidth || 70) / 2 + 4;
+    let y = h.ly; const w = (h.label.offsetWidth || 70) / 2 + 4, hgt = h.d.wish && h.anim !== 'sleep' ? 58 : 21;
     for (let guard = 0; guard < 8; guard++) {
-      const hit = placed.find(p => Math.abs(p.x - h.lx) < p.w + w && Math.abs(p.y - y) < 20);
-      if (!hit) break; y = hit.y - 21;
+      const hit = placed.find(p => Math.abs(p.x - h.lx) < p.w + w && y > p.y - p.hgt && y - hgt < p.y);
+      if (!hit) break; y = hit.y - hit.hgt;
     }
-    placed.push({ x: h.lx, y, w });
+    placed.push({ x: h.lx, y, w, hgt });
     h.label.style.transform = `translate(${h.lx.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%,-100%)`;
   }
 }
@@ -1044,6 +1472,9 @@ function sfx(name) {
     case 'collect': tone(ac, { f0: 660, t: 0.07, type: 'triangle', vol: 0.09 }); tone(ac, { f0: 880, t: 0.07, type: 'triangle', vol: 0.09, delay: 0.06 }); tone(ac, { f0: 1320, t: 0.14, type: 'triangle', vol: 0.09, delay: 0.12 }); break;
     case 'grumpy': tone(ac, { f0: 500, f1: 260, t: 0.25, type: 'sawtooth', vol: 0.04 }); break;
     case 'night': tone(ac, { f0: 523, t: 0.3, vol: 0.06 }); tone(ac, { f0: 392, t: 0.3, vol: 0.06, delay: 0.25 }); tone(ac, { f0: 330, t: 0.5, vol: 0.06, delay: 0.5 }); break;
+    case 'level': [523, 659, 784, 1047].forEach((f, i) => tone(ac, { f0: f, t: 0.16, type: 'triangle', vol: 0.09, delay: i * 0.09 })); tone(ac, { f0: 1319, t: 0.4, type: 'triangle', vol: 0.08, delay: 0.38 }); break;
+    case 'wish': tone(ac, { f0: 880, f1: 1320, t: 0.14, vol: 0.08 }); tone(ac, { f0: 1320, f1: 1760, t: 0.2, vol: 0.07, delay: 0.12 }); break;
+    case 'sparkle': [1568, 2093, 2637].forEach((f, i) => tone(ac, { f0: f, t: 0.1, vol: 0.04, delay: i * 0.05 })); break;
     case 'morning': tone(ac, { f0: 523, t: 0.2, vol: 0.06 }); tone(ac, { f0: 659, t: 0.2, vol: 0.06, delay: 0.15 }); tone(ac, { f0: 784, t: 0.4, vol: 0.06, delay: 0.3 }); break;
   }
 }
@@ -1068,11 +1499,218 @@ function floatText(worldPos, text, color = '#ff6b6b') {
 function hamWorld(h, y = 1.2) { const v = V(0, y, 0); h.root.localToWorld(v); return v; }
 function addCoins(n, where) { state.coins += n; sfx('coin'); if ($('#shop').classList.contains('show')) renderShop(); if (where) floatText(where, `+${n} <i class="coin"></i>`, '#e0a100'); updateHud(true); }
 
+// ============ popups ============
+const NOPOP = QS.has('nopop');
+const popQ = []; let popOpen = false;
+function popup(html, btn = 'Ура!', snd) {
+  if (NOPOP) { const m = /<h2>(.*?)<\/h2>/.exec(html); toast(m ? m[1] : 'ок'); return; }
+  popQ.push({ html, btn, snd }); showPopup();
+}
+function showPopup() {
+  if (popOpen || !popQ.length || walk.on) return;
+  const p = popQ.shift(); popOpen = true;
+  $('#popupBody').innerHTML = p.html; $('#popupOk').textContent = p.btn; $('#popup').classList.add('show');
+  if (p.snd) sfx(p.snd);
+}
+function closePopups() { popQ.length = 0; popOpen = false; $('#popup').classList.remove('show'); }
+$('#popupOk').onclick = () => { $('#popup').classList.remove('show'); popOpen = false; setTimeout(showPopup, 180); };
+
+// ============ levels ============
+const RARE_LVL = 4;
+function levelOf(xp) { let l = 1; while (l < LVL_XP.length && xp >= LVL_XP[l]) l++; return l; }
+const level = () => levelOf(state.xp);
+function unlocksAt(l) {
+  const u = [];
+  Object.entries(TOYS).forEach(([k, t]) => { if (TOY_LVL[k] === l && l > 1) u.push(`${t.e} ${t.name}`); });
+  Object.values(ACCS).forEach(a => { if (a.lvl === l && l > 1) u.push(`${a.e} ${a.name}`); });
+  HAM_LVL.forEach((n, i) => { if (n === l && l > 1) u.push(`🐹 место для ${i + 1}-го хомячка`); });
+  if (l === RARE_LVL) u.push('💎 редкий хомячок в магазине');
+  return u;
+}
+function addXp(n) {
+  const before = level(); state.xp += n; const after = level();
+  for (let l = before + 1; l <= after; l++) {
+    const reward = 10 + l * 5; state.coins += reward;
+    const u = unlocksAt(l);
+    popup(`<div class="pop-e">⭐</div><h2>Уровень ${l}!</h2><p>Ты отлично заботишься о хомячках.<br>Награда: <b>+${reward}</b> <i class="coin"></i></p>${u.length ? `<p class="pop-un"><b>Открыто:</b><br>${u.join('<br>')}</p>` : ''}`, 'Ура!', 'level');
+    if ($('#shop').classList.contains('show')) renderShop();
+  }
+  updateHud();
+}
+
+// ============ wishes ============
+const WISHES = {
+  carrot: { e: '🥕', text: 'хочет морковку' },
+  apple:  { e: '🍎', text: 'хочет яблочко' },
+  nut:    { e: '🌰', text: 'мечтает об орешке' },
+  corn:   { e: '🌽', text: 'хочет кукурузу' },
+  pet:    { e: '✋', text: 'хочет, чтобы погладили' },
+  walk:   { e: '🌳', text: 'хочет гулять' },
+  clean:  { e: '🧹', text: 'хочет чистую клетку' },
+  water:  { e: '💧', text: 'хочет свежей водички' },
+};
+const WISH_LIFE = 120;
+function updateWishes(h, gdt) {
+  const d = h.d, now = gameNow();
+  if (d.wishAt === undefined || d.wishAt > now + 400) d.wishAt = now + rand(25, 110);
+  if (d.wish) { if (!WISHES[d.wish.type] || now > d.wish.until || d.wish.until > now + WISH_LIFE + 5) { d.wish = null; d.wishAt = now + rand(120, 240); } return; }
+  if (h.outside || h.anim === 'sleep' || d.health < 35 || now < d.wishAt || isNight()) return;
+  const opts = ['carrot', 'apple', 'nut', 'corn', 'pet', 'pet'];
+  if (d.trait === 'glutton') opts.push('nut', 'corn', 'apple');
+  if (d.energy >= 45 && !walk.on && (d.walkReadyAt || 0) <= now) opts.push('walk', 'walk');
+  if (state.poops.length >= 2) opts.push('clean', 'clean');
+  if (state.water < 70) opts.push('water');
+  const taken = new Set(hamsters.map(o => o.d.wish && o.d.wish.type));
+  const free = opts.filter(o => !taken.has(o));
+  d.wish = { type: pick(free.length ? free : opts), until: now + WISH_LIFE };
+  d.wishAt = now + rand(170, 320);
+}
+function grantWish(h, type) {
+  const d = h.d; if (!d.wish || d.wish.type !== type) return false;
+  d.wish = null; d.wishAt = gameNow() + rand(150, 300);
+  const coins = FOODS[type] ? 8 : 5;
+  state.totals.wishes++; addLove(h, 5); h.d.fun = Math.min(100, h.d.fun + 8);
+  const p = hamWorld(h, 1.5);
+  burst(p, 0xffd166, 16, { up: 3, spread: 1.6, size: 0.06 }); sfx('wish');
+  addCoins(coins, p); addXp(8);
+  toast(`💭 Желание исполнено! ${esc(d.name)} ${gnd(h, 'счастлив', 'счастлива')} +${coins} <i class="coin"></i>`);
+  return true;
+}
+
+// ============ treasures ============
+const treasures = [];
+const TREASURE = [
+  { id: 'seed', w: 46, coins: 2, msg: 'Семечка! +2' },
+  { id: 'coin', w: 30, coins: 5, msg: 'Монетка! +5' },
+  { id: 'nut',  w: 14, coins: 0, msg: 'Орешек в запас! 🌰' },
+  { id: 'gem',  w: 10, coins: 15, msg: 'Самоцвет! +15' },
+];
+const gemMat = new THREE.MeshStandardMaterial({ color: 0x6ad4ff, emissive: 0x1a6aa8, emissiveIntensity: 0.7, roughness: 0.1, metalness: 0.3, flatShading: true });
+const nutMat = M(0x8a5a36, { roughness: 0.5 });
+function spawnTreasure(x, z, h, forceId) {
+  if (treasures.length >= 3) return null;
+  if (blockers().some(r => inRect(x, z, r)) && h) { x = h.pos.x; z = h.pos.z; }
+  let r = Math.random() * 100, kind = TREASURE[0];
+  for (const t of TREASURE) { r -= t.w; if (r < 0) { kind = t; break; } }
+  if (forceId) kind = TREASURE.find(t => t.id === forceId) || kind;
+  const g = new THREE.Group(); g.position.set(x, FLOOR_Y, z);
+  let m;
+  if (kind.id === 'seed') { m = new THREE.Mesh(seedGeo, seedMat); m.scale.set(0.6, 0.36, 1.05); }
+  else if (kind.id === 'coin') { m = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.045, 20), goldMat); m.rotation.x = Math.PI / 2; }
+  else if (kind.id === 'nut') { m = new THREE.Mesh(smallSphere, nutMat); m.scale.set(0.15, 0.17, 0.15); }
+  else { m = new THREE.Mesh(new THREE.OctahedronGeometry(0.19), gemMat); m.scale.y = 1.3; }
+  const spin = new THREE.Group(); spin.add(m); spin.position.y = 0.34; m.castShadow = true; g.add(spin);
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), kind.id === 'gem' || kind.id === 'coin' ? glowGold : glowMat); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03; g.add(glow);
+  const hit = new THREE.Mesh(smallSphere, hitMat); hit.scale.setScalar(0.5); hit.position.y = 0.3; g.add(hit);
+  g.userData = { click: 'treasure', kind, life: 80, spin, t: Math.random() * 6 };
+  cage.add(g); treasures.push(g);
+  burst(V(x, FLOOR_Y + 0.3, z), 0xffd166, 10, { up: 2.5, spread: 1.2, size: 0.05 }); sfx('sparkle');
+  if (h) toast(`✨ ${esc(h.d.name)} что-то ${gnd(h, 'выкопал', 'выкопала')}! Нажми на находку`);
+  return g;
+}
+function removeTreasure(g) { cage.remove(g); const i = treasures.indexOf(g); if (i >= 0) treasures.splice(i, 1); }
+function collectTreasure(g) {
+  if (!treasures.includes(g)) return;
+  const k = g.userData.kind, p = V(0, 0.5, 0); g.localToWorld(p);
+  removeTreasure(g);
+  burst(p, k.id === 'gem' ? 0x6ad4ff : 0xffd166, 14, { up: 2.6, spread: 1.4, size: 0.05 }); sfx('collect');
+  if (k.coins) addCoins(k.coins, p); else { state.inv.nut = (state.inv.nut || 0) + 1; floatText(p, '+🌰', '#8a5a36'); if (selected) renderTreats(); }
+  toast('✨ ' + k.msg + (k.coins ? ' <i class="coin"></i>' : ''));
+  state.totals.treasure++; addXp(2);
+}
+function updateTreasures(dt) {
+  for (let i = treasures.length - 1; i >= 0; i--) {
+    const g = treasures[i], u = g.userData; u.life -= dt; u.t += dt;
+    u.spin.rotation.y = u.t * 2; u.spin.position.y = 0.34 + Math.sin(u.t * 3) * 0.06;
+    g.visible = u.life > 10 || Math.sin(u.t * 14) > -0.3;
+    if (Math.random() < dt * 1.2) burst(V(g.position.x + rand(-0.2, 0.2), FLOOR_Y + 0.45, g.position.z + rand(-0.2, 0.2)), 0xfff3a0, 1, { up: 1.2, spread: 0.4, size: 0.035 });
+    if (u.life <= 0) removeTreasure(g);
+  }
+}
+
+// ============ achievements ============
+const ACHS = [
+  { id: 'feed10',  e: '🌾', name: 'Кормилец',            desc: 'Насыпать корм 10 раз',            get: () => state.totals.feed,     goal: 10,  reward: 15 },
+  { id: 'pet25',   e: '✋', name: 'Ласковые руки',       desc: 'Погладить хомяков 25 раз',        get: () => state.totals.pet,      goal: 25,  reward: 20 },
+  { id: 'pet100',  e: '🤗', name: 'Лучший друг',         desc: 'Погладить хомяков 100 раз',       get: () => state.totals.pet,      goal: 100, reward: 50 },
+  { id: 'treat15', e: '🍎', name: 'Сладкоежки',          desc: 'Угостить хомяков 15 раз',         get: () => state.totals.treats,   goal: 15,  reward: 20 },
+  { id: 'poop30',  e: '🧹', name: 'Идеальная чистота',   desc: 'Убрать 30 какашек',               get: () => state.totals.poop,     goal: 30,  reward: 20 },
+  { id: 'walk5',   e: '🌳', name: 'Путешественник',      desc: 'Сводить хомяков на 5 прогулок',   get: () => state.totals.walks,    goal: 5,   reward: 20 },
+  { id: 'seeds40', e: '🌻', name: 'Собиратель',          desc: 'Собрать 40 семечек на прогулках', get: () => state.totals.seeds,    goal: 40,  reward: 30 },
+  { id: 'tre5',    e: '✨', name: 'Кладоискатель',       desc: 'Забрать 5 кладов',                get: () => state.totals.treasure, goal: 5,   reward: 20 },
+  { id: 'tre25',   e: '💎', name: 'Сокровищница',        desc: 'Забрать 25 кладов',               get: () => state.totals.treasure, goal: 25,  reward: 60 },
+  { id: 'wish5',   e: '💭', name: 'Исполнитель желаний', desc: 'Исполнить 5 желаний',             get: () => state.totals.wishes,   goal: 5,   reward: 25 },
+  { id: 'wish25',  e: '🧞', name: 'Добрый волшебник',    desc: 'Исполнить 25 желаний',            get: () => state.totals.wishes,   goal: 25,  reward: 70 },
+  { id: 'toys4',   e: '🎡', name: 'Игротека',            desc: 'Собрать 4 игрушки в клетке',      get: () => state.toys.length,     goal: 4,   reward: 25 },
+  { id: 'toys7',   e: '🎢', name: 'Парк развлечений',    desc: 'Собрать все 7 игрушек',           get: () => state.toys.length,     goal: 7,   reward: 60 },
+  { id: 'ham4',    e: '🐹', name: 'Большая семья',       desc: 'Завести 4 хомячков',              get: () => state.hamsters.length, goal: 4,   reward: 30 },
+  { id: 'dress3',  e: '🎀', name: 'Модный показ',        desc: 'Купить 3 наряда',                 get: () => state.accs.length,     goal: 3,   reward: 30 },
+  { id: 'album5',  e: '📖', name: 'Коллекционер',        desc: 'Открыть 5 окрасов в альбоме',     get: () => state.album.length,    goal: 5,   reward: 40 },
+  { id: 'album10', e: '🏅', name: 'Знаток пород',        desc: 'Открыть 10 окрасов в альбоме',    get: () => state.album.length,    goal: 10,  reward: 100 },
+  { id: 'love5',   e: '❤️', name: 'Родная душа',         desc: 'Дружба на 5 сердечек с хомяком',  get: () => Math.max(0, ...state.hamsters.map(d => Math.min(5, Math.floor((d.love || 0) / 20)))), goal: 5, reward: 40 },
+  { id: 'lvl5',    e: '⭐', name: 'Опытный хозяин',      desc: 'Достичь 5 уровня',                get: () => level(),               goal: 5,   reward: 50 },
+  { id: 'day7',    e: '📅', name: 'Неделя вместе',       desc: 'Дожить до 7-го дня',              get: () => state.day,             goal: 7,   reward: 40 },
+];
+function checkAch() {
+  let got = false;
+  ACHS.forEach(a => {
+    if (state.ach[a.id] || a.get() < a.goal) return;
+    state.ach[a.id] = 1; state.coins += a.reward; got = true;
+    toast(`🏆 Достижение «${a.name}»! +${a.reward} <i class="coin"></i>`); sfx('level');
+  });
+  if (got) { renderQuests(); updateHud(true); if ($('#shop').classList.contains('show')) renderShop(); save(); }
+}
+
+// ============ onboarding guide ============
+const GUIDE = [
+  { ev: 'select', text: '👆 Нажми на хомячка, чтобы познакомиться' },
+  { ev: 'pet',    text: '✋ Погладь его — кнопка «Погладить»' },
+  { ev: 'feed',   text: '🌾 Насыпь корм в миску — кнопка «Насыпать»' },
+  { ev: 'treat',  text: '🍎 Выбери хомячка и дай вкусняшку — «Угостить»' },
+  { ev: 'toy',    text: '🛒 Купи игрушку в магазине — хомякам скучно!' },
+  { ev: 'walk',   text: '🌳 Выбери бодрого хомячка и нажми «Гулять»' },
+];
+function renderGuide() {
+  if (state.guide === 4 && state.toys.length > 1) state.guide = 5;
+  const on = state.guide < GUIDE.length;
+  $('#guide').classList.toggle('show', on); document.body.classList.toggle('guiding', on);
+  if (!on) return;
+  $('#guideTxt').textContent = GUIDE[state.guide].text; $('#guideStep').textContent = `${state.guide + 1}/${GUIDE.length}`;
+}
+function guideEvent(ev) {
+  if (state.guide >= GUIDE.length || GUIDE[state.guide].ev !== ev) return;
+  state.guide++; sfx('collect'); addXp(3);
+  if (state.guide >= GUIDE.length) {
+    state.guide = 99; state.coins += 25;
+    popup(`<div class="pop-e">🎓</div><h2>Обучение пройдено!</h2><p>Теперь ты настоящий хозяин хомячков.<br>Подарок: <b>+25</b> <i class="coin"></i></p><p class="pop-un">Следи за 💭 желаниями, собирай ✨ клады и загляни в 📋 Задания!</p>`, 'Играть!', 'level');
+    updateHud(true);
+  }
+  renderGuide(); save();
+}
+
+// ============ offline progress ============
+function offlineSummary() {
+  const away = (Date.now() - (state.lastSeen || 0)) / 1000;
+  if (!state.lastSeen || away < 300) return;
+  const gm = Math.min(away, 360); // не больше 6 игровых часов — хомяки не должны страдать без тебя
+  state.minutes += gm; while (state.minutes >= 1440) { state.minutes -= 1440; state.day++; }
+  state.lastHour = Math.floor(state.minutes / 60);
+  const n = hamsters.length;
+  state.food = Math.max(0, state.food - gm * 0.035 * n); state.water = Math.max(0, state.water - gm * 0.03 * n);
+  state.dirt = Math.min(40, state.dirt + gm / 60 * 1.2);
+  const add = Math.min(3, Math.floor(gm / 110));
+  for (let i = 0; i < add && state.poops.length < 12; i++) dropPoop(rand(IN.minX, IN.maxX), rand(IN.minZ, IN.maxZ));
+  hamsters.forEach(h => { const d = h.d; d.hunger = Math.max(30, d.hunger - gm * 0.05); d.thirst = Math.max(30, d.thirst - gm * 0.05); d.fun = Math.max(30, d.fun - gm * 0.045); d.energy = Math.max(d.energy, 80); d.wish = null; d.wishAt = gameNow() + rand(10, 60); });
+  const coins = Math.round(gm / 60 * n * 2); state.coins += coins;
+  const hrs = away / 3600, txt = hrs >= 24 ? `${Math.floor(hrs / 24)} дн.` : hrs >= 1 ? `${Math.floor(hrs)} ч` : `${Math.round(away / 60)} мин`;
+  popup(`<div class="pop-e">🐹💕</div><h2>С возвращением!</h2><p>Тебя не было ${txt}. Хомячки соскучились и проголодались.</p><p>За это время они заработали <b>+${coins}</b> <i class="coin"></i></p>`, 'К хомячкам!', 'morning');
+}
+
 // ============ actions ============
 function actFeed() {
   if (state.inv.seeds <= 0) { toast('Корм закончился — купи в магазине 🛒'); openShop('food'); return; }
   if (state.food >= 96) { toast('Миска уже полная 🥣'); return; }
-  state.inv.seeds--; state.food = Math.min(100, state.food + 40); sfx('pour'); quest('feed');
+  state.inv.seeds--; state.food = Math.min(100, state.food + 40); sfx('pour'); quest('feed'); state.totals.feed++; addXp(4); guideEvent('feed');
   burst(BOWL.clone().add(V(0, 0.5, 0)), 0xc9a15c, 18, { up: 2, spread: 1.2 });
   floatText(BOWL.clone().add(V(0, 0.8, 0)), '+🌾', '#b07a2a');
   toast('Корм насыпан! Хомяки скоро прибегут');
@@ -1081,7 +1719,7 @@ function actFeed() {
 }
 function actWater() {
   if (state.water >= 98) { toast('Поилка уже полная 💧'); return; }
-  state.water = 100; sfx('water'); quest('water'); burst(V(-4.72, 2.9, 0), 0x4fb3ff, 14, { up: 1.5, spread: 1 }); floatText(V(-4.7, 3, 0), '💧💧', '#3a86ff'); toast('Свежая вода налита');
+  state.water = 100; sfx('water'); quest('water'); addXp(3); hamsters.forEach(h => grantWish(h, 'water')); burst(V(-4.72, 2.9, 0), 0x4fb3ff, 14, { up: 1.5, spread: 1 }); floatText(V(-4.7, 3, 0), '💧💧', '#3a86ff'); toast('Свежая вода налита');
   updateHud(true);
 }
 function actClean() {
@@ -1089,7 +1727,8 @@ function actClean() {
   if (n === 0 && state.dirt < 5) { toast('Клетка и так чистая ✨'); return; }
   sfx('sweep'); poopMeshes.slice().forEach(m => cage.remove(m)); poopMeshes.length = 0; state.poops = []; state.dirt = 0;
   const bonus = Math.min(10, n);
-  if (n) quest('poop', n);
+  if (n) { quest('poop', n); state.totals.poop += n; }
+  addXp(1 + Math.min(6, n)); hamsters.forEach(h => grantWish(h, 'clean'));
   for (let i = 0; i < 6; i++) burst(V(rand(-4, 4), FLOOR_Y + 0.3, rand(-2.2, 2.2)), 0xfff3a0, 5, { up: 2.5, spread: 1, size: 0.05 });
   toast('Клетка сияет чистотой! ✨' + (bonus ? ` +${bonus} <i class="coin"></i>` : ''));
   if (bonus) addCoins(bonus, V(0, 2.5, 0));
@@ -1101,8 +1740,8 @@ function actPet(h) {
   if (h.petCd > 0) { toast(`${esc(h.d.name)} уже ${gnd(h, 'доволен', 'довольна')}, погладь чуть позже`); return; }
   if (h.anim === 'sleep') { h.d.fun = Math.max(0, h.d.fun - 4); h.interrupt(); h.steps = [{ k: 'act', act: 'idle', t: 2 }]; toast(`${esc(h.d.name)} ${gnd(h, 'проснулся и недоволен', 'проснулась и недовольна')} 😾`); sfx('grumpy'); h.petCd = 8; return; }
   h.interrupt(); h.steps = [{ k: 'act', act: 'pet', t: 1.8 }];
-  h.d.fun = Math.min(100, h.d.fun + 10); h.petCd = 6; sfx('squeak'); quest('pet');
-  floatText(hamWorld(h), '❤️ +10', '#ff4d6d'); addLove(h, 3);
+  h.d.fun = Math.min(100, h.d.fun + 10); h.petCd = 6; sfx('squeak'); quest('pet'); state.totals.pet++;
+  floatText(hamWorld(h), '❤️ +10', '#ff4d6d'); addLove(h, 3); addXp(2); grantWish(h, 'pet'); guideEvent('pet');
 }
 function actTreat(h, food) {
   if (!h || h.outside) return;
@@ -1111,15 +1750,17 @@ function actTreat(h, food) {
   state.inv[food]--; sfx('crunch'); quest('treat');
   h.interrupt(); h.steps = [{ k: 'act', act: 'treat', t: 3 }, { k: 'act', act: 'happy', t: 1 }];
   ['hunger', 'thirst', 'fun', 'health'].forEach(k => { if (f[k]) h.d[k] = Math.min(100, h.d[k] + f[k]); });
-  addLove(h, food === 'nut' ? 6 : 4);
-  floatText(hamWorld(h), `${f.e} ❤️`, '#ff4d6d');
+  if (h.d.trait === 'glutton') h.d.fun = Math.min(100, h.d.fun + 6);
+  addLove(h, food === 'nut' ? 6 : 4); state.totals.treats++; addXp(4);
+  floatText(hamWorld(h), `${f.e} ❤️`, '#ff4d6d'); grantWish(h, food); guideEvent('treat');
   renderTreats(); updatePanel(true);
 }
 function select(h) {
   if (h && h !== selected) sfx('squeak');
   selected = h;
   $('#panel').classList.toggle('show', !!h);
-  $('#treats').classList.remove('show');
+  $('#treats').classList.remove('show'); $('#dress').classList.remove('show');
+  if (h) guideEvent('select');
   if (window.innerWidth <= 700) $('#chips').classList.toggle('hidden', !!h);
   renderChips(); updatePanel(true);
 }
@@ -1128,7 +1769,7 @@ function select(h) {
 function loveLevel(h) { return Math.min(5, Math.floor((h.d.love || 0) / 20)); }
 function addLove(h, n) {
   const before = loveLevel(h);
-  h.d.love = Math.min(100, (h.d.love || 0) + n);
+  h.d.love = Math.min(100, (h.d.love || 0) + n * (h.d.trait === 'cuddly' ? 1.5 : 1));
   const after = loveLevel(h);
   if (after > before) { toast(`${esc(h.d.name)} доверяет тебе больше! ${'❤️'.repeat(after)}`); sfx('collect'); burst(hamWorld(h, 0.8), 0xff4d6d, 14, { up: 2.5, spread: 1.2, size: 0.05 }); }
 }
@@ -1141,7 +1782,7 @@ function applyDecor() {
   if (bed.userData.bedId !== state.decor.bed) {
     const old = bed.material.map; bed.material.map = makeBeddingTex(b); bed.material.needsUpdate = true;
     if (old && old !== beddingTex) old.dispose();
-    bed.userData.bedId = state.decor.bed;
+    bed.userData.bedId = state.decor.bed; colorFlakes(b.cols);
   }
 }
 
@@ -1196,6 +1837,7 @@ function quest(id, n = 1) {
   if (!was && q.prog >= def.goal) { toast(`📋 Задание выполнено: ${def.text}! Забери награду`); sfx('collect'); }
   renderQuests();
 }
+let questTab = 'day';
 function renderQuests() {
   if (!state.quests) return;
   const list = state.quests.list;
@@ -1203,13 +1845,25 @@ function renderQuests() {
   $('#qBadge').textContent = ready; $('#qBadge').classList.toggle('show', ready > 0);
   $('#qProg').textContent = `${list.filter(q => q.claimed).length}/${list.length}`;
   if (!$('#quests').classList.contains('show')) return;
+  const nAch = ACHS.filter(a => state.ach[a.id]).length;
+  const tabs = $('#questTabs'); tabs.innerHTML = '';
+  [['day', '📅 На сегодня'], ['ach', `🏆 Достижения ${nAch}/${ACHS.length}`]].forEach(([k, n]) => { const b = document.createElement('button'); b.textContent = n; b.className = questTab === k ? 'on' : ''; b.onclick = () => { questTab = k; renderQuests(); }; tabs.appendChild(b); });
   const box = $('#questList'); box.innerHTML = '';
+  if (questTab === 'ach') {
+    ACHS.slice().sort((a, b) => (state.ach[a.id] ? 1 : 0) - (state.ach[b.id] ? 1 : 0)).forEach(a => {
+      const done = !!state.ach[a.id], v = Math.min(a.goal, a.get());
+      const el = document.createElement('div'); el.className = 'ach' + (done ? ' done' : '');
+      el.innerHTML = `<div class="qe">${a.e}</div><div><b>${a.name}</b><small>${a.desc}${done ? '' : ` · ${v}/${a.goal}`}</small>${done ? '' : `<div class="qbar"><i style="width:${v / a.goal * 100}%"></i></div>`}</div><div class="arew">${done ? '✔' : `+${a.reward} <i class="coin"></i>`}</div>`;
+      box.appendChild(el);
+    });
+    return;
+  }
   list.forEach(q => {
     const d = QUESTS[q.id], done = q.prog >= d.goal;
     const el = document.createElement('div'); el.className = 'quest' + (q.claimed ? ' claimed' : '');
     el.innerHTML = `<div class="qe">${d.e}</div><div><b>${d.text}</b><small>${q.prog} / ${d.goal} · награда ${d.reward} <i class="coin"></i></small><div class="qbar"><i style="width:${q.prog / d.goal * 100}%"></i></div></div>`;
     const b = document.createElement('button'); b.textContent = q.claimed ? '✔' : done ? 'Забрать' : 'В процессе'; b.disabled = q.claimed || !done;
-    b.onclick = () => { if (q.claimed || q.prog < d.goal) return; q.claimed = true; addCoins(d.reward); toast(`+${d.reward} <i class="coin"></i> за задание!`); if (list.every(x => x.claimed)) { addCoins(15); toast('🏆 Все задания дня выполнены! Бонус +15 <i class="coin"></i>'); } renderQuests(); save(); };
+    b.onclick = () => { if (q.claimed || q.prog < d.goal) return; q.claimed = true; addCoins(d.reward); addXp(10); toast(`+${d.reward} <i class="coin"></i> за задание!`); if (list.every(x => x.claimed)) { addCoins(15); toast('🏆 Все задания дня выполнены! Бонус +15 <i class="coin"></i>'); } renderQuests(); save(); };
     el.appendChild(b); box.appendChild(el);
   });
   const note = document.createElement('div'); note.className = 'qnote'; note.textContent = 'Новые задания появляются каждое утро в 8:00'; box.appendChild(note);
@@ -1234,8 +1888,8 @@ const goldMat = M(0xffc83d, { metalness: 0.8, roughness: 0.25, emissive: 0x7a4b0
 const glowMat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.55, depthWrite: false });
 const glowGold = new THREE.MeshBasicMaterial({ color: 0xffb703, transparent: true, opacity: 0.8, depthWrite: false });
 // препятствия на прогулке: прямоугольники [cx, cz, halfX, halfZ] и круги [x, z, r]
-const RECTS = [[0, 0, CAGE.w / 2 + 0.15, CAGE.d / 2 + 0.15], [12.75, -9.2, 3.25, 0.8]];
-const CIRCLES = [[-14.5, -7, 1.1], [-12.5, -6, 0.95]];
+const RECTS = [[0, 0, CAGE.w / 2 + 0.15, CAGE.d / 2 + 0.15], [12.75, -9.2, 3.25, 0.8], [-11.45, 6.2, 1.0, 0.8]];
+const CIRCLES = [[-14.5, -7, 1.1], [-12.5, -6, 0.95], [12.5, 5.5, 1.6]];
 function pushOut(p, r) {
   for (const [cx, cz, hx0, hz0] of RECTS) {
     const hx = hx0 + r, hz = hz0 + r, dx = p.x - cx, dz = p.z - cz;
@@ -1262,7 +1916,6 @@ function spawnSeed() {
   const glow = new THREE.Mesh(new THREE.CircleGeometry(gold ? 0.6 : 0.45, 20), gold ? glowGold : glowMat); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.02; g.add(glow);
   g.userData.seed = s; g.userData.gold = gold; scene.add(g); walk.seeds.push(g);
 }
-const gameNow = () => state.day * 1440 + state.minutes;
 const WALK_COOLDOWN = 240; // игровых минут
 function startWalk(h) {
   if (!h || walk.on) return;
@@ -1270,11 +1923,10 @@ function startWalk(h) {
   if (h.d.energy < 35) { toast(`${esc(h.d.name)} слишком ${gnd(h, 'устал', 'устала')} для прогулки ⚡`); return; }
   const wait = Math.ceil(((h.d.walkReadyAt || 0) - gameNow()) / 60);
   if (wait > 0) { toast(`${esc(h.d.name)} уже ${gnd(h, 'гулял', 'гуляла')}. Следующая прогулка через ~${wait} ч`); return; }
-  h.d.walkReadyAt = gameNow() + WALK_COOLDOWN; quest('walk');
+  h.d.walkReadyAt = gameNow() + WALK_COOLDOWN; quest('walk'); state.totals.walks++;
   h.interrupt(); h.outside = true;
   walk.on = true; walk.h = h; walk.time = 60; walk.got = 0; walk.target = null;
   ballGrp.position.set(0, BALL_R, 5.5); ballGrp.visible = true;
-  h.root.scale.setScalar(0.75);
   scene.attach(h.root);
   walk.camOff = camera.position.clone().sub(controls.target);
   camera.position.copy(controls.target).addScaledVector(walk.camOff.clone().normalize(), Math.min(walk.camOff.length(), 12));
@@ -1282,20 +1934,21 @@ function startWalk(h) {
   document.body.classList.add('walking'); $('#walkHud').classList.add('show'); $('#bottom').style.display = 'none';
   select(null);
   toast('Нажимай на пол, чтобы катить шарик! Собирай семечки 🌻');
+  grantWish(h, 'walk'); guideEvent('walk'); // после walk.on — попапы подождут конца прогулки
 }
 function endWalk() {
   if (!walk.on) return;
   const h = walk.h;
   walk.on = false; ballGrp.visible = false; targetRing.visible = false;
   walk.seeds.forEach(s => scene.remove(s)); walk.seeds = [];
-  cage.attach(h.root); h.root.scale.setScalar(0.92);
+  cage.attach(h.root);
   if (walk.camOff) camera.position.copy(controls.target).add(walk.camOff);
   h.outside = false; h.pos.set(-0.3, FLOOR_Y, 0.4); h.interrupt(); h.steps = [{ k: 'act', act: 'happy', t: 1.5 }];
   h.d.fun = Math.min(100, h.d.fun + 15); addLove(h, 5);
   document.body.classList.remove('walking'); $('#walkHud').classList.remove('show'); $('#bottom').style.display = '';
   toast(`${esc(h.d.name)} ${gnd(h, 'нагулялся', 'нагулялась')}! Собрано семечек: ${walk.got}`);
-  walk.h = null;
-  updateHud(true);
+  walk.h = null; addXp(5 + Math.min(10, walk.got));
+  updateHud(true); setTimeout(showPopup, 400);
 }
 function updateWalk(dt) {
   const h = walk.h;
@@ -1337,7 +1990,7 @@ function updateWalk(dt) {
   for (let i = walk.seeds.length - 1; i >= 0; i--) {
     const s = walk.seeds[i]; s.userData.seed.rotation.y += dt * 2; s.userData.seed.position.y = 0.35 + Math.sin(performance.now() / 300 + i) * 0.08;
     if (s.position.distanceTo(V(ballGrp.position.x, 0, ballGrp.position.z)) < BALL_R + 0.35) {
-      scene.remove(s); walk.seeds.splice(i, 1); walk.got++; sfx('collect'); quest('seeds');
+      scene.remove(s); walk.seeds.splice(i, 1); walk.got++; state.totals.seeds++; sfx('collect'); quest('seeds');
       burst(V(s.position.x, 0.4, s.position.z), s.userData.gold ? 0xffc83d : 0xffe08a, 12, { up: 3, spread: 2 });
       const gold = s.userData.gold;
       h.d.fun = Math.min(100, h.d.fun + (gold ? 10 : 3)); h.d.hunger = Math.min(100, h.d.hunger + 1);
@@ -1378,14 +2031,15 @@ renderer.domElement.addEventListener('pointerup', e => {
     }
     return;
   }
-  const objs = [...hamsters.map(h => h.root), ...poopMeshes, bowl, bottle];
+  const objs = [...treasures, ...hamsters.map(h => h.root), ...poopMeshes, bowl, bottle];
   const hits = raycaster.intersectObjects(objs, true);
   for (const hit of hits) {
     let o = hit.object;
     while (o && !o.userData.hamster && !o.userData.click) o = o.parent;
     if (!o) continue;
+    if (o.userData.click === 'treasure') { collectTreasure(o); return; }
     if (o.userData.hamster) { const h = o.userData.hamster; if (selected === h) actPet(h); else select(h); return; }
-    if (o.userData.click === 'poop') { removePoop(o); quest('poop'); burst(hit.point, 0xfff3a0, 6, { up: 2, size: 0.05 }); addCoins(1, hit.point); updateHud(true); return; }
+    if (o.userData.click === 'poop') { removePoop(o); quest('poop'); state.totals.poop++; addXp(1); if (!state.poops.length) hamsters.forEach(h => grantWish(h, 'clean')); burst(hit.point, 0xfff3a0, 6, { up: 2, size: 0.05 }); addCoins(1, hit.point); updateHud(true); return; }
     if (o.userData.click === 'bowl') { actFeed(); return; }
     if (o.userData.click === 'bottle') { actWater(); return; }
   }
@@ -1395,13 +2049,15 @@ renderer.domElement.addEventListener('pointerup', e => {
 
 // ============ HUD ============
 function barColor(v) { return v > 60 ? '#7bd389' : v > 30 ? '#ffc857' : '#ff6b6b'; }
-let hudT = 0;
+let hudT = 0, hudDay = -1;
 function updateHud(force) {
   $('#coins').textContent = Math.floor(state.coins);
   $('#shopCoins').textContent = Math.floor(state.coins);
   const h = Math.floor(state.minutes / 60), mi = Math.floor(state.minutes % 60);
   $('#clock').textContent = `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
-  $('#day').textContent = `День ${state.day}`;
+  if (hudDay !== state.day) { hudDay = state.day; $('#day').innerHTML = `<span id="dayWord">День </span>${state.day}`; }
+  const lv = level(), x0 = LVL_XP[lv - 1], x1 = LVL_XP[lv];
+  $('#lvl').textContent = lv; $('#mXp').style.width = (x1 ? clamp((state.xp - x0) / (x1 - x0), 0, 1) * 100 : 100) + '%';
   $('#dayIcon').textContent = isNight() ? '🌙' : h < 10 ? '🌅' : h >= 19 ? '🌇' : '☀️';
   $('#speedTxt').textContent = 'x' + state.speed;
   const setM = (id, v) => { const el = $(id); el.style.width = v + '%'; el.style.background = barColor(v); el.parentNode.parentNode.classList.toggle('alarm', v < 15); };
@@ -1430,17 +2086,33 @@ function renderChips() {
 let focusOn = null;
 const STATS = [['hunger', '🍽️ Сытость'], ['thirst', '💧 Вода'], ['fun', '🎉 Веселье'], ['energy', '⚡ Энергия'], ['health', '❤️ Здоровье']];
 $('#pStats').innerHTML = STATS.map(([k, n]) => `<div class="stat"><span>${n}</span><div class="bar"><i id="s_${k}"></i></div><span id="v_${k}">0</span></div>`).join('');
-const ACT_NAMES = { idle: 'отдыхает', walk: 'гуляет по клетке', sniff: 'принюхивается', eat: 'ест из миски', drink: 'пьёт водичку', groom: 'умывается', sleep: 'спит', wheel: 'бегает в колесе', ball: 'играет с мячиком', swing: 'качается на качелях', sand: 'купается в песке', slide: 'катается с горки', treat: 'хрумкает угощение', happy: 'радуется', pet: 'мурчит от счастья', run: 'бежит' };
+const ACT_NAMES = { idle: 'отдыхает', walk: 'гуляет по клетке', sniff: 'принюхивается', eat: 'ест из миски', drink: 'пьёт водичку', groom: 'умывается', sleep: 'спит', wheel: 'бегает в колесе', ball: 'играет с мячиком', swing: 'качается на качелях', sand: 'купается в песке', slide: 'катается с горки', treat: 'хрумкает угощение', happy: 'радуется', pet: 'мурчит от счастья', run: 'бежит', dig: 'что-то ищет в опилках' };
+const setHtml = (el, html) => { if (el._h !== html) { el.innerHTML = html; el._h = html; } };
 function updatePanel() {
-  if (selected) { const lv = loveLevel(selected); $('#pLove').innerHTML = 'Дружба: ' + '❤️'.repeat(lv) + '<span class="h0">❤️</span>'.repeat(5 - lv) + (lv >= 3 ? ' <small>+1 монетка/час</small>' : ''); }
   const h = selected; if (!h) return;
-  $('#pName').textContent = h.d.name; $('#pMood').textContent = h.moodEmoji();
-  const age = state.day - (h.d.bornDay || 1) + 1;
-  $('#pSub').textContent = `${h.d.furName} хомячок · ${age} дн. · ${ACT_NAMES[h.anim] || ''}`;
-  STATS.forEach(([k]) => { const v = h.d[k]; const b = $('#s_' + k); b.style.width = v + '%'; b.style.background = barColor(v); $('#v_' + k).textContent = Math.round(v); });
-  const wait = Math.ceil(((h.d.walkReadyAt || 0) - gameNow()) / 60);
+  const d = h.d, lv = loveLevel(h), b = BREED[d.breed] || BREEDS[0], rr = RARITY[b.rarity], tr = TRAITS[d.trait];
+  setHtml($('#pLove'), 'Дружба: ' + '❤️'.repeat(lv) + '<span class="h0">❤️</span>'.repeat(5 - lv) + (lv >= 3 ? ' <small>+1 монетка/час</small>' : ''));
+  $('#pName').textContent = d.name; $('#pMood').textContent = h.moodEmoji();
+  const age = state.day - (d.bornDay || 1) + 1;
+  setHtml($('#pSub'), `<span class="rar" style="background:${rr.c}">${rr.n}</span> ${b.name}${h.growth() < 1 ? ' · малыш 🍼' : ''} · ${age} дн. · ${ACT_NAMES[h.anim] || ''}`);
+  setHtml($('#pTrait'), tr ? `${tr.e} ${tr.name} <small>— ${tr.desc}</small>` : '');
+  const w = d.wish && WISHES[d.wish.type];
+  $('#pWish').classList.toggle('show', !!w);
+  if (w) setHtml($('#pWish'), `💭 ${w.e} ${esc(d.name)} ${w.text}!`);
+  STATS.forEach(([k]) => { const v = d[k]; const bar = $('#s_' + k); bar.style.width = v + '%'; bar.style.background = barColor(v); $('#v_' + k).textContent = Math.round(v); });
+  const wait = Math.ceil(((d.walkReadyAt || 0) - gameNow()) / 60);
   $('#bWalk').disabled = walk.on || wait > 0;
   $('#bWalk').textContent = wait > 0 ? `🌳 через ${wait} ч` : '🌳 Гулять';
+  $('#bGive').style.display = hamsters.length >= 3 ? '' : 'none';
+}
+function renderDress() {
+  const box = $('#dress'); box.innerHTML = ''; if (!selected) return;
+  const mk = (txt, on, fn) => { const b = document.createElement('button'); b.textContent = txt; if (on) b.className = 'on'; b.onclick = fn; box.appendChild(b); };
+  const wear = id => { selected.setAcc(id); sfx('pop'); if (id) burst(hamWorld(selected, 1.2), 0xf497da, 10, { up: 2, spread: 1.2, size: 0.05 }); renderDress(); save(); };
+  if (!state.accs.length) { const t = document.createElement('small'); t.textContent = 'Нарядов пока нет — купи в магазине'; box.appendChild(t); }
+  else mk('🚫 Снять', !selected.d.acc, () => wear(null));
+  state.accs.forEach(id => { const a = ACCS[id]; if (a) mk(`${a.e} ${a.name}`, selected.d.acc === id, () => wear(id)); });
+  mk('🛒 ещё', false, () => openShop('accs'));
 }
 function renderTreats() {
   const box = $('#treats');
@@ -1454,7 +2126,9 @@ function renderTreats() {
 }
 $('#closePanel').onclick = () => select(null);
 $('#bPet').onclick = () => actPet(selected);
-$('#bTreat').onclick = () => { renderTreats(); $('#treats').classList.toggle('show'); };
+$('#bTreat').onclick = () => { renderTreats(); $('#dress').classList.remove('show'); $('#treats').classList.toggle('show'); };
+$('#bDress').onclick = () => { renderDress(); $('#treats').classList.remove('show'); $('#dress').classList.toggle('show'); };
+$('#bGive').onclick = () => giveAway(selected);
 $('#bWalk').onclick = () => startWalk(selected);
 $('#bRename').onclick = () => {
   if (!selected) return;
@@ -1466,26 +2140,55 @@ $('#aWater').onclick = actWater;
 $('#aClean').onclick = actClean;
 $('#aShop').onclick = () => openShop();
 $('#aHelp').onclick = () => $('#help').classList.add('show');
-$('#helpGo').onclick = () => { $('#help').classList.remove('show'); state.seenHelp = true; save(); };
+$('#helpGo').onclick = () => { $('#help').classList.remove('show'); state.seenHelp = true; renderGuide(); save(); };
 $('#speedBtn').onclick = () => { state.speed = state.speed === 1 ? 2 : state.speed === 2 ? 4 : 1; updateHud(); toast(`Скорость времени x${state.speed}`); };
 
 // ============ shop ============
 let shopTab = 'food';
-const TABS = [['food', '🍎 Еда'], ['toys', '🎡 Игрушки'], ['decor', '🎨 Оформление'], ['pets', '🐹 Хомяки']];
+const TABS = [['food', '🍎 Еда'], ['toys', '🎡 Игрушки'], ['accs', '🎀 Наряды'], ['decor', '🎨 Оформление'], ['pets', '🐹 Хомяки']];
 function openShop(tab) { if (tab) shopTab = tab; $('#shop').classList.add('show'); renderShop(); }
 $('#shopClose').onclick = () => $('#shop').classList.remove('show');
 $('#shop').addEventListener('pointerdown', e => { if (e.target.id === 'shop') $('#shop').classList.remove('show'); });
 function hamsterPrice() { return 80 + hamsters.length * 20; }
+const swatch = (b, cls) => `<div class="${cls}" style="background:#${b.fur.toString(16).padStart(6, '0')}"><i style="background:#${b.belly.toString(16).padStart(6, '0')}"></i></div>`;
+function buyHamster(minR = 0, price = 0, forceBreed) {
+  if (hamsters.length >= MAX_HAMSTERS || state.coins < price) return null;
+  state.coins -= price;
+  const used = new Set(hamsters.map(h => h.d.name));
+  const breed = BREED[forceBreed] || rollBreed(minR);
+  const d = newHamsterData(NAMES.find(n => !used.has(n) && Math.random() < 0.5) || NAMES.find(n => !used.has(n)), breed);
+  d.bornDay = state.day; d.bornAt = gameNow(); state.hamsters.push(d);
+  const h = new Hamster(d); h.pos.set(-0.3, FLOOR_Y, 0.4); hamsters.push(h);
+  h.steps = [{ k: 'act', act: 'happy', t: 1.5 }]; sfx('squeak');
+  const isNew = !state.album.includes(breed.id); if (isNew) { state.album.push(breed.id); state.coins += 10; }
+  const rr = RARITY[breed.rarity], tr = TRAITS[d.trait];
+  $('#shop').classList.remove('show');
+  popup(`<h2>Встречайте: ${esc(d.name)}!</h2>${swatch(breed, 'pop-sw')}<p><span class="rar" style="background:${rr.c}">${rr.n}</span> <b>${breed.name}</b> малыш</p><p>Характер: ${tr.e} <b>${tr.name}</b> — ${tr.desc}</p>${isNew ? '<p class="pop-un">📖 Новый окрас в альбоме! +10 <i class="coin"></i></p>' : ''}`, 'Привет, малыш!', breed.rarity >= 2 ? 'level' : 'wish');
+  burst(V(-0.3, FLOOR_Y + 0.6, 0.4), breed.rarity >= 2 ? 0xffd166 : 0xffffff, 24, { up: 3, spread: 2, size: 0.06 });
+  addXp(15); updateHud(true); save();
+  return h;
+}
+function giveAway(h) {
+  if (!h || h.outside || hamsters.length < 3) return;
+  if (!confirm(`Отдать хомячка по имени ${h.d.name} в добрые руки? Он уедет к новым хозяевам навсегда.`)) return;
+  const i = hamsters.indexOf(h); if (i < 0) return;
+  h.interrupt(); select(null); h.dispose(); hamsters.splice(i, 1);
+  state.hamsters.splice(state.hamsters.indexOf(h.d), 1);
+  state.coins += 20; toast(`🏡 ${esc(h.d.name)} ${gnd(h, 'уехал', 'уехала')} к добрым людям. Они оставили +20 <i class="coin"></i>`);
+  updateHud(true); save();
+}
 function renderShop() {
   $('#shopCoins').textContent = Math.floor(state.coins);
   $('#shopTabs').innerHTML = '';
   TABS.forEach(([k, n]) => { const b = document.createElement('button'); b.textContent = n; b.className = shopTab === k ? 'on' : ''; b.onclick = () => { shopTab = k; renderShop(); }; $('#shopTabs').appendChild(b); });
   const items = $('#shopItems'); items.innerHTML = '';
-  const card = (e, name, desc, price, own, can, onBuy, btnTxt) => {
-    const d = document.createElement('div'); d.className = 'item';
+  const lv = level();
+  const card = (e, name, desc, price, own, can, onBuy, btnTxt, needLvl = 0) => {
+    const locked = needLvl > lv;
+    const d = document.createElement('div'); d.className = 'item' + (locked ? ' locked' : '');
     d.innerHTML = `<div class="ie">${e}</div><b>${name}</b><p>${desc}</p>${own ? `<div class="own">${own}</div>` : ''}`;
-    const b = document.createElement('button'); b.innerHTML = btnTxt || `Купить · ${price} <i class="coin"></i>`; b.disabled = !can;
-    b.onclick = onBuy; d.appendChild(b); items.appendChild(d);
+    const b = document.createElement('button'); b.innerHTML = locked ? `🔒 Нужен ${needLvl} уровень` : btnTxt || `Купить · ${price} <i class="coin"></i>`; b.disabled = locked || !can;
+    b.onclick = () => { if (!locked) onBuy(); }; d.appendChild(b); items.appendChild(d);
   };
   if (shopTab === 'food') {
     Object.entries(FOODS).forEach(([k, f]) => card(f.e, f.name, f.desc, f.price, `В запасе: ${state.inv[k] || 0}`, state.coins >= f.price, () => {
@@ -1497,55 +2200,73 @@ function renderShop() {
       const own = state.toys.includes(k);
       card(t.e, t.name, t.desc, t.price, own ? '✔ Уже в клетке' : '', !own && state.coins >= t.price, () => {
         if (own || state.coins < t.price) return; state.coins -= t.price; state.toys.push(k); addToy(k, true); sfx('pop');
-        toast(`${t.e} ${t.name} теперь в клетке!`); renderShop(); updateHud(); save();
-      }, own ? 'Куплено' : null);
+        toast(`${t.e} ${t.name} теперь в клетке!`); addXp(10); guideEvent('toy'); renderShop(); updateHud(); save();
+      }, own ? 'Куплено' : null, own ? 0 : TOY_LVL[k] || 0);
+    });
+  }
+  if (shopTab === 'accs') {
+    Object.entries(ACCS).forEach(([k, a]) => {
+      const own = state.accs.includes(k);
+      card(a.e, a.name, own ? 'Надень в карточке хомячка: кнопка «🎀 Наряд».' : 'Наряд для хомячка. Купил один раз — носить могут все!', a.price, own ? '✔ В гардеробе' : '', !own && state.coins >= a.price, () => {
+        if (own || state.coins < a.price) return; state.coins -= a.price; state.accs.push(k); sfx('pop'); addXp(5);
+        if (selected && !selected.d.acc) { selected.setAcc(k); toast(`${a.e} ${esc(selected.d.name)} примеряет: ${a.name.toLowerCase()}!`); }
+        else toast(`${a.e} ${a.name} в гардеробе! Выбери хомячка → «🎀 Наряд»`);
+        renderShop(); updateHud(); save();
+      }, own ? 'Куплено' : null, own ? 0 : a.lvl);
     });
   }
   if (shopTab === 'decor') {
     const sect = (kind, list, label) => Object.entries(list).forEach(([k, it]) => {
       const key = kind + '_' + k, own = state.decor.owned.includes(key), on = state.decor[kind] === k;
       card(it.e, `${label}: ${it.name.toLowerCase()}`, own ? (on ? 'Сейчас в клетке' : 'Уже куплено — можно поставить') : 'Сделай клетку уютнее!', it.price, on ? '✔ Выбрано' : '', on ? false : own || state.coins >= it.price, () => {
-        if (!own) { if (state.coins < it.price) return; state.coins -= it.price; state.decor.owned.push(key); }
+        if (!own) { if (state.coins < it.price) return; state.coins -= it.price; state.decor.owned.push(key); addXp(5); }
         state.decor[kind] = k; applyDecor(); sfx('pop'); toast(`${it.e} ${label}: ${it.name.toLowerCase()}`); renderShop(); updateHud(); save();
       }, on ? 'Выбрано' : own ? 'Поставить' : null);
     });
     sect('tray', TRAYS, 'Поддон'); sect('bed', BEDS, 'Подстилка');
   }
   if (shopTab === 'pets') {
-    const price = hamsterPrice(), full = hamsters.length >= MAX_HAMSTERS;
-    card('🐹', 'Новый хомячок', full ? 'Клетка заполнена — больше хомяков не поместится.' : 'Новый пушистый друг! Окрас — сюрприз.', price, `В клетке: ${hamsters.length}/${MAX_HAMSTERS}`, !full && state.coins >= price, () => {
-      if (full || state.coins < price) return; state.coins -= price;
-      const used = new Set(hamsters.map(h => h.d.name));
-      const d = newHamsterData(NAMES.find(n => !used.has(n) && Math.random() < 0.5) || NAMES.find(n => !used.has(n)));
-      d.bornDay = state.day; state.hamsters.push(d);
-      const h = new Hamster(d); h.pos.set(-0.3, FLOOR_Y, 0.4); hamsters.push(h);
-      h.steps = [{ k: 'act', act: 'happy', t: 1.5 }]; sfx('squeak');
-      toast(`Встречайте: ${esc(d.name)}! 🎉`); renderShop(); updateHud(true); save();
-    });
+    const price = hamsterPrice(), full = hamsters.length >= MAX_HAMSTERS, need = full ? 0 : HAM_LVL[hamsters.length] || 1;
+    const fullTxt = 'Клетка заполнена. Можно отдать хомячка в добрые руки — кнопка в его карточке.';
+    card('🐹', 'Новый хомячок', full ? fullTxt : 'Пушистый малыш! Окрас и характер — сюрприз. Может попасться редкий!', price, `В клетке: ${hamsters.length}/${MAX_HAMSTERS}`, !full && state.coins >= price, () => buyHamster(0, price), null, need);
+    const rp = Math.round(price * 2.2);
+    card('💎', 'Редкий хомячок', full ? fullTxt : 'Малыш редкой породы — точно не обычный. А вдруг легендарный?', rp, '', !full && state.coins >= rp, () => buyHamster(1, rp), null, Math.max(need, RARE_LVL));
+    const al = document.createElement('div'); al.className = 'album';
+    al.innerHTML = `<h3>📖 Альбом окрасов: ${state.album.length}/${BREEDS.length}</h3><div class="grid">` + BREEDS.map(b => {
+      const has = state.album.includes(b.id), rr = RARITY[b.rarity];
+      return `<div class="br${has ? '' : ' unk'}">${swatch(b, 'sw')}<span>${has ? b.name : '???'}</span><span class="rar" style="background:${rr.c}">${rr.n}</span></div>`;
+    }).join('') + '</div>';
+    items.appendChild(al);
   }
 }
 
 // ============ time / world ============
-const skyDay = new THREE.Color(0x9fd8ff), skyNight = new THREE.Color(0x1b2a4a), skyEve = new THREE.Color(0xffb38a);
-const bgDay = new THREE.Color(0xf3e6d3), bgNight = new THREE.Color(0x2c2540);
-function updateLighting() {
-  const h = state.minutes / 60;
-  // 0 ночь — 1 день
-  let dl;
+const bgDay = new THREE.Color(0xf3e6d3), bgNight = new THREE.Color(0x241f38);
+const sunWarm = new THREE.Color(0xff9a52), sunDay = new THREE.Color(0xfff1d6);
+const hemiDay = new THREE.Color(0xfff6e8), hemiNight = new THREE.Color(0x7f8fd0);
+let winT = 9, dayLight = 1;
+function updateLighting(dt = 0) {
+  const h = state.minutes / 60, t = performance.now() / 1000;
+  let dl; // 0 ночь — 1 день
   if (h < 5) dl = 0; else if (h < 8) dl = (h - 5) / 3; else if (h < 19) dl = 1; else if (h < 22) dl = 1 - (h - 19) / 3; else dl = 0;
-  sun.intensity = 0.25 + dl * 2.1;
-  hemi.intensity = 0.35 + dl * 0.7;
-  lamp.intensity = (1 - dl) * 60;
-  room.userData.shade.material.emissiveIntensity = (1 - dl) * 1.5;
+  dayLight = dl;
+  const edge = 1 - Math.abs(dl - 0.5) * 2; // 1 на рассвете и закате
+  sun.intensity = 0.12 + dl * 2.2;
+  sun.color.copy(sunDay).lerp(sunWarm, Math.max(0, edge) * 0.85);
+  hemi.intensity = 0.3 + dl * 0.5;
+  hemi.color.copy(hemiNight).lerp(hemiDay, dl);
+  scene.environmentIntensity = 0.1 + dl * 0.3;
+  wallM.emissiveIntensity = rugM.emissiveIntensity = 0.07 + dl * 0.25; // замена отражённого света для дешёвых материалов
+  lamp.intensity = (1 - dl) * 55;
+  room.userData.shade.material.emissiveIntensity = (1 - dl) * 1.6;
   const ang = (h - 6) / 12 * Math.PI;
   sun.position.set(Math.cos(ang) * 14, 6 + Math.max(0, Math.sin(ang)) * 12, 7);
-  const sky = skyNight.clone().lerp(skyDay, dl);
-  if ((h > 17 && h < 21) || (h > 5 && h < 8)) sky.lerp(skyEve, 0.4 * (1 - Math.abs(dl - 0.5) * 2));
-  skyMat.color.copy(sky);
   scene.background.copy(bgNight).lerp(bgDay, dl);
-  const orb = room.userData.win.userData.orb;
-  orb.material.color.set(dl > 0.3 ? 0xfff3a0 : 0xe8ecff);
-  orb.position.set(-1.8 + ((h % 12) / 12) * 3.6, 0.2 + Math.sin(((h % 12) / 12) * Math.PI) * 1.4, 0.01);
+  shaftMat.opacity = 0.13 * dl; patchMat.opacity = 0.32 * dl; dust.material.opacity = 0.55 * dl;
+  hourHand.rotation.z = -(h % 12) / 12 * Math.PI * 2; minHand.rotation.z = -(state.minutes % 60) / 60 * Math.PI * 2;
+  updateFairy(t, 1 - dl);
+  if (dl > 0.02 && dust.visible) updateDust(dt, t);
+  winT += dt; if (winT > 0.5) { winT = 0; drawWindow(h, t); }
 }
 const warned = {};
 function checkWarnings() {
@@ -1565,7 +2286,7 @@ function tickGameTime(gdt) {
     let inc = 0;
     hamsters.forEach(h => { const m = h.mood(); inc += (m > 75 ? 3 : m > 55 ? 2 : m > 35 ? 1 : 0) + (m > 35 && loveLevel(h) >= 3 ? 1 : 0); });
     if (inc) addCoins(inc, V(0, CAGE.h + 0.6, 0));
-    if (hour === 8) { ensureQuests(); const bonus = 10 + hamsters.length * 5; addCoins(bonus); sfx('morning'); toast(`☀️ День ${state.day}! Утренний бонус +${bonus} <i class="coin"></i>`); }
+    if (hour === 8) { ensureQuests(); addXp(5); const bonus = 10 + hamsters.length * 5; addCoins(bonus); sfx('morning'); toast(`☀️ День ${state.day}! Утренний бонус +${bonus} <i class="coin"></i>`); }
     if (hour === 22) { toast('🌙 Ночь. Хомяки укладываются спать'); sfx('night'); }
     state.dirt = Math.min(40, state.dirt + 1.2);
     save();
@@ -1574,14 +2295,32 @@ function tickGameTime(gdt) {
 
 // ============ main loop ============
 const clock = new THREE.Clock();
+// автоподстройка качества под слабые устройства
+let qLevel = 0, qAcc = 0, qN = 0, qWarm = 0;
+function qualityTick(raw) {
+  if (QS.get('q')) return;
+  qWarm += raw; if (qWarm < 4) return;
+  qAcc += raw; qN++;
+  if (qAcc < 2.5) return;
+  const avg = qAcc / qN; qAcc = 0; qN = 0;
+  if (avg > 1 / 26 && qLevel < 3) {
+    qLevel++;
+    if (qLevel === 1) renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+    if (qLevel === 2) { renderer.setPixelRatio(1); sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+    if (qLevel === 3) { flakes.visible = false; dust.visible = false; }
+  }
+}
 let saveT = 0, panelT = 0, chipT = 0;
 function frame() {
   requestAnimationFrame(frame);
-  const dt = Math.min(clock.getDelta(), 0.1);
+  const raw = clock.getDelta(); qualityTick(raw);
+  const dt = Math.min(raw, 0.1);
   const gdt = dt * state.speed; // игровых минут
   tickGameTime(gdt);
   hamsters.forEach(h => h.update(dt, gdt));
+  separateHamsters(dt);
   if (walk.on) updateWalk(dt);
+  updateTreasures(dt);
   hamsters.forEach(h => { h.animate(dt); h.updateLabel(selected === h); });
   layoutLabels();
   // поп-анимация новых игрушек
@@ -1604,11 +2343,11 @@ function frame() {
     if (delta.lengthSq() > 1e-6) { controls.target.add(delta); camera.position.add(delta); }
     if (focusOn && (!selected || selected !== focusOn)) focusOn = null;
   }
-  updateLighting();
+  updateLighting(dt);
   controls.update();
   renderer.render(scene, camera);
   updateParticles(dt);
-  hudT += dt; if (hudT > 0.25) { hudT = 0; updateHud(); checkWarnings(); }
+  hudT += dt; if (hudT > 0.25) { hudT = 0; updateHud(); checkWarnings(); checkAch(); if (document.body.classList.contains('guiding') !== (state.guide < GUIDE.length)) renderGuide(); }
   panelT += dt; if (panelT > 0.2) { panelT = 0; updatePanel(); }
   chipT += dt; if (chipT > 2) { chipT = 0; renderChips(); }
   saveT += dt; if (saveT > 5) { saveT = 0; save(); }
@@ -1629,19 +2368,21 @@ fitCamera(true);
 addEventListener('beforeunload', save);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
+offlineSummary();
 ensureQuests(); renderQuests(); applyDecor();
-updateHud(true);
+updateHud(true); renderGuide();
 updateLighting();
 $('#loading').remove();
 window.__gameStarted = true;
-if (!state.seenHelp) $('#help').classList.add('show');
+if (!state.seenHelp) { $('#help').classList.add('show'); $('#guide').classList.remove('show'); }
 frame();
 
 // ============ debug/test hook ============
 window.game = {
-  state, hamsters, walk, toyObjs, cleanliness, camera, controls,
+  state, hamsters, walk, toyObjs, cleanliness, camera, controls, renderer, scene,
   actFeed, actWater, actClean, actPet, actTreat, startWalk, endWalk, select, openShop,
   quest, ensureQuests, renderQuests, burst,
+  level, addXp, popup, closePopups, spawnTreasure, collectTreasure, treasures, grantWish, WISHES, checkAch, ACHS, BREEDS, guideEvent, buyHamster, giveAway, renderShop, offlineSummary,
   get selected() { return selected; },
   reset() { resetting = true; localStorage.removeItem(SAVE_KEY); location.reload(); },
 };

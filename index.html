@@ -40,7 +40,7 @@
   .chip{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:12px;background:var(--card);box-shadow:var(--shadow);font-weight:700;font-size:13px;border:2px solid transparent}
   .chip.sel{border-color:var(--accent)}
   .chip .dot{width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #c9b49b}
-  #panel{right:10px;top:64px;width:270px;padding:14px;display:none}
+  #panel{right:10px;top:64px;width:270px;padding:14px;display:none;max-height:calc(100vh - 74px);max-height:calc(100dvh - 74px);overflow-y:auto;z-index:6} /* низкий экран (телефон боком): карточка прокручивается и не прячется под нижней панелью */
   #panel.show{display:block}
   #panel h2{margin:0 0 2px;font-size:20px;display:flex;align-items:center;gap:8px}
   #panel .sub{font-size:12px;opacity:.7;margin-bottom:8px}
@@ -58,7 +58,7 @@
   #treats{display:none;flex-wrap:wrap;gap:6px;margin-top:8px}
   #treats.show{display:flex}
   #treats button{background:#fff6e6;border-radius:10px;padding:6px 8px;font-size:13px;font-weight:700}
-  #toast{top:70px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+  #toast{top:70px;left:50%;transform:translateX(-50%);z-index:7;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
   .toastMsg{background:rgba(74,52,38,.92);color:#fff;padding:9px 16px;border-radius:20px;font-weight:700;font-size:14px;animation:tin .25s ease-out;box-shadow:var(--shadow);max-width:86vw;text-align:center}
   @keyframes tin{from{opacity:0;transform:translateY(-8px)}}
   #labels{position:fixed;inset:0;pointer-events:none;z-index:3;overflow:hidden}
@@ -121,7 +121,7 @@
   #bGive{display:block;margin:8px auto 0;background:none;font-size:11px;font-weight:700;opacity:.55;text-decoration:underline}
   .pop-e{font-size:54px;line-height:1.1;animation:popin .5s cubic-bezier(.3,1.6,.5,1)}
   .pop-un{background:#fff3df;border-radius:12px;padding:8px 12px;font-size:14px}
-  #popup .box{text-align:center;max-width:380px}
+  #popup .box{text-align:center;max-width:380px;overflow-y:auto} /* длинный итог прогулки на низком экране — кнопку можно докрутить */
   #popup h2{margin:6px 0}
   .arew{font-weight:800;font-size:13px;white-space:nowrap}
   .locked{filter:grayscale(.8);opacity:.7}
@@ -169,6 +169,8 @@
   #joy{position:fixed;left:22px;bottom:28px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.3);border:3px solid rgba(255,255,255,.75);box-shadow:0 4px 14px rgba(0,0,0,.18);z-index:6;display:none;touch-action:none;user-select:none;-webkit-user-select:none}
   #joy i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:var(--accent);box-shadow:0 3px 0 rgba(0,0,0,.18);pointer-events:none}
   body.walking #joy{display:block}
+  #joy:before{content:"";position:absolute;inset:-26px;border-radius:50%} /* попасть в джойстик большим пальцем легче */
+  #joy.on{background:rgba(255,255,255,.42);border-color:#fff}
   body.walking #chips{display:none}
   #fpv{position:fixed;inset:0;pointer-events:none;display:none;z-index:2}
   body.fpv #fpv{display:block}
@@ -302,7 +304,7 @@
       <li><b>Нажми на хомяка</b>, чтобы выбрать: угостить, погладить, отправить гулять.</li>
       <li><b>🌾 Насыпай корм</b> в миску и <b>💧 наливай воду</b> — хомяки сами придут поесть.</li>
       <li><b>🧹 Убирай</b> какашки (можно нажимать на них по одной).</li>
-      <li><b>🌳 Прогулка</b>: хомяк катается в шаре по комнате — нажимай на пол, тяни джойстик (или WASD), собирай семечки 🌻, прыгай (кнопка <b>Прыг</b> или пробел), лопай шарики 🎈, скачи на батуте, лови заводную мышку 🐭, проходи кольца на время 🏁 и выполняй задание прогулки 🎯. Кнопка <b>👁 Глазами хомяка</b> включает вид от первого лица!</li>
+      <li><b>🌳 Прогулка</b>: хомяк катается в шаре по комнате — нажимай на пол, тяни джойстик (или WASD), собирай семечки 🌻, прыгай (кнопка <b>Прыг</b> или пробел), лопай шарики 🎈, скачи на батуте, лови заводную мышку 🐭, проходи кольца на время 🏁 и выполняй задание прогулки 🎯. Кнопка <b>👁 Глазами хомяка</b> включает вид от первого лица: джойстик — бег вперёд и шаг вбок, вторым пальцем води по экрану — смотреть (на компьютере WASD, мышь, Q/E или ←/→ — поворот).</li>
       <li>В комнате есть <b>⚽ мячик с воротами</b>, <b>🎳 кегли</b>, картонная труба и шесть <b>❓ тайных мест</b> — попробуй найти все.</li>
       <li>Довольные хомяки приносят <i class="coin"></i> каждый час. Покупай игрушки, еду и новых друзей в <b>🛒 Магазине</b>.</li>
       <li>Ночью хомяки любят спать в домике 💤.</li>
@@ -731,7 +733,7 @@ const panelM = new THREE.MeshLambertMaterial({ map: panelTex, emissive: 0xffffff
   ao(7.5, 8.4, 6.6, 3.8, 0.4); ao(12.5, 5.5, 4.6, 4.6, 0.6, true); ao(-14.5, -7, 3.4, 3.4, 0.6, true); ao(-12.5, -6, 2.6, 2.6, 0.5, true); ao(-11.45, 6.2, 3.2, 2.8, 0.45, true); ao(11.8, -1.8, 3.2, 3.2, 0.35, true);
 }
 // --- окно с живым пейзажем ---
-const winCanvas = document.createElement('canvas'); winCanvas.width = 320; winCanvas.height = 224;
+const winCanvas = document.createElement('canvas'); winCanvas.width = 640; winCanvas.height = 448;
 const wctx = winCanvas.getContext('2d');
 const winTex = new THREE.CanvasTexture(winCanvas); winTex.colorSpace = THREE.SRGBColorSpace;
 const winMat = new THREE.MeshBasicMaterial({ map: winTex });
@@ -740,9 +742,20 @@ const cA = new THREE.Color(), cB = new THREE.Color();
 const mixHex = (a, b, t) => '#' + cA.set(a).lerp(cB.set(b), t).getHexString();
 const winStars = Array.from({ length: 46 }, () => [Math.random() * 320, Math.random() * 130, rand(0.5, 1.5), Math.random() * 6]);
 const winClouds = Array.from({ length: 4 }, (_, i) => ({ x: Math.random() * 400, y: 25 + i * 22 + Math.random() * 10, s: rand(0.7, 1.3), v: rand(2, 5) }));
+const winRidge = (() => { const r = []; let y = 128; for (let px = 0; px <= 320; px += 10) { y = clamp(y + rand(-11, 11), 92, 140); r.push([px, y]); } return r; })();
+const winPeaks = winRidge.filter((p, j) => j > 0 && j < winRidge.length - 1 && p[1] < winRidge[j - 1][1] && p[1] < winRidge[j + 1][1] && p[1] < 122).map(p => [p[0], p[1], 7]);
+const winPines = Array.from({ length: 26 }, () => { const px = rand(150, 320); const hy = px < 250 ? 160 + (px - 170) * 0.05 + Math.sin((px - 170) / 80 * Math.PI) * 18 : 175 - (px - 250) * 0.4; return [px, hy + rand(2, 8), rand(9, 17)]; }).sort((a, b) => a[1] - b[1]);
+const winHouses = [[58, 151, 30, '#f2d7b6', '#c8553d'], [22, 163, 22, '#fff2d6', '#5a7ab8'], [98, 150, 20, '#ffe1c8', '#7a4a3a']];
+const winGrass = Array.from({ length: 140 }, () => { const gx = Math.random() * 320; const gy = gx < 210 ? 195 - Math.sin(gx / 210 * Math.PI) * 18 : 192 - (gx - 210) * 0.06; return [gx, gy + rand(1, 30), rand(2, 5)]; });
+const winFlowers = Array.from({ length: 22 }, () => [Math.random() * 320, rand(200, 222), ['#ffd1e0', '#fff4a8', '#ffffff', '#c8b8ff'][Math.floor(Math.random() * 4)]]);
+const winFireflies = Array.from({ length: 12 }, () => [Math.random() * 320, rand(160, 215), Math.random() * 6]);
+const moonImg = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const m = c.getContext('2d');
+  m.fillStyle = '#f6f2dc'; m.beginPath(); m.arc(32, 32, 26, 0, 7); m.fill();
+  m.fillStyle = 'rgba(200,196,170,.35)'; for (const [cx, cy, r] of [[22, 38, 5], [30, 48, 3.5], [18, 26, 3]]) { m.beginPath(); m.arc(cx, cy, r, 0, 7); m.fill(); }
+  m.globalCompositeOperation = 'destination-out'; m.beginPath(); m.arc(44, 26, 22, 0, 7); m.fill(); return c; })();
 function nightFactor(h) { return h < 5 ? 1 : h < 7 ? (7 - h) / 2 : h < 19.5 ? 0 : h < 21.5 ? (h - 19.5) / 2 : 1; }
 function drawWindow(h, t) {
-  const W = 320, H = 224, x = wctx;
+  const W = 320, H = 224, x = wctx; x.setTransform(2, 0, 0, 2, 0, 0);
   let i = 0; while (i < SKY.length - 2 && h >= SKY[i + 1][0]) i++;
   const k = clamp((h - SKY[i][0]) / (SKY[i + 1][0] - SKY[i][0]), 0, 1);
   const skyTop = mixHex(SKY[i][1], SKY[i + 1][1], k);
@@ -759,21 +772,49 @@ function drawWindow(h, t) {
   }
   if (h >= 19.5 || h < 6.5) { // луна
     const p = ((h + 24 - 19.5) % 24) / 11, mx = 20 + p * 280, my = 160 - Math.sin(p * Math.PI) * 125;
-    x.globalAlpha = Math.min(1, nf + 0.2); x.fillStyle = '#f6f2dc'; x.beginPath(); x.arc(mx, my, 13, 0, 7); x.fill();
-    x.fillStyle = skyTop; x.beginPath(); x.arc(mx + 6, my - 3, 11, 0, 7); x.fill(); x.globalAlpha = 1;
+    const mg = x.createRadialGradient(mx, my, 8, mx, my, 34); mg.addColorStop(0, `rgba(230,236,255,${0.22 * nf})`); mg.addColorStop(1, 'rgba(230,236,255,0)');
+    x.fillStyle = mg; x.fillRect(mx - 36, my - 36, 72, 72);
+    x.globalAlpha = Math.min(1, nf + 0.2); x.drawImage(moonImg, mx - 14, my - 14, 28, 28); x.globalAlpha = 1;
   }
   for (const c of winClouds) { // облака
     const cx = (c.x + t * c.v) % 420 - 50; x.fillStyle = mixHex('#ffffff', '#3a4468', nf); x.globalAlpha = 0.85 - nf * 0.35;
-    for (const [dx, dy, r] of [[0, 0, 14], [14, -6, 17], [30, 0, 13], [15, 4, 15]]) { x.beginPath(); x.arc(cx + dx * c.s, c.y + dy * c.s, r * c.s, 0, 7); x.fill(); }
+    x.beginPath(); for (const [dx, dy, r] of [[0, 0, 14], [14, -6, 17], [30, 0, 13], [15, 4, 15]]) { x.moveTo(cx + (dx + r) * c.s, c.y + dy * c.s); x.arc(cx + dx * c.s, c.y + dy * c.s, r * c.s, 0, 7); } x.fill();
   }
   x.globalAlpha = 1;
-  x.fillStyle = mixHex('#a8dba0', '#1f3b40', nf); x.beginPath(); x.moveTo(0, 170); x.quadraticCurveTo(80, 120, 170, 160); x.quadraticCurveTo(250, 190, 320, 140); x.lineTo(320, H); x.lineTo(0, H); x.fill();
-  x.fillStyle = mixHex('#f2d7b6', '#2a2a36', nf); x.fillRect(60, 158, 34, 24); // домик вдали
-  x.fillStyle = mixHex('#c8553d', '#2a1a1c', nf); x.beginPath(); x.moveTo(54, 160); x.lineTo(77, 142); x.lineTo(100, 160); x.fill();
-  x.fillStyle = nf > 0.5 ? '#ffd66b' : '#8ecdf7'; x.fillRect(72, 164, 9, 9);
-  x.fillStyle = mixHex('#6fbf73', '#152a2e', nf); x.beginPath(); x.moveTo(0, 195); x.quadraticCurveTo(110, 165, 210, 192); x.quadraticCurveTo(270, 205, 320, 185); x.lineTo(320, H); x.lineTo(0, H); x.fill();
-  x.fillStyle = mixHex('#7a5230', '#1a1614', nf); x.fillRect(248, 150, 8, 44);
-  x.fillStyle = mixHex('#4f9e58', '#10221f', nf); for (const [dx, dy, r] of [[0, 0, 20], [-14, 10, 15], [14, 10, 15]]) { x.beginPath(); x.arc(252 + dx, 140 + dy, r, 0, 7); x.fill(); }
+  const haze = mixHex(SKY[i][2], SKY[i + 1][2], k);
+  // дальние горы в дымке
+  x.fillStyle = mixHex(mixHex('#7d9cc4', haze, 0.45), '#1a2240', nf);
+  x.beginPath(); x.moveTo(0, 150); for (const [mx, my] of winRidge) x.lineTo(mx, my); x.lineTo(320, H); x.lineTo(0, H); x.fill();
+  x.fillStyle = mixHex(mixHex('#f4f7ff', haze, 0.3), '#3a4468', nf); // снежные шапки
+  for (const [mx, my, sw] of winPeaks) { x.beginPath(); x.moveTo(mx - sw, my + sw * 0.8); x.lineTo(mx, my); x.lineTo(mx + sw, my + sw * 0.8); x.lineTo(mx + sw * 0.3, my + sw * 0.55); x.lineTo(mx - sw * 0.2, my + sw * 0.75); x.fill(); }
+  // средние холмы с ельником
+  let gr = x.createLinearGradient(0, 125, 0, 200);
+  gr.addColorStop(0, mixHex(mixHex('#8fc98a', haze, 0.25), '#1f3b40', nf)); gr.addColorStop(1, mixHex('#5f9e62', '#142a2c', nf));
+  x.fillStyle = gr; x.beginPath(); x.moveTo(0, 170); x.quadraticCurveTo(80, 120, 170, 160); x.quadraticCurveTo(250, 190, 320, 140); x.lineTo(320, H); x.lineTo(0, H); x.fill();
+  x.fillStyle = mixHex('#3f7d4f', '#0f2022', nf);
+  for (const [tx, ty, th] of winPines) { x.beginPath(); x.moveTo(tx, ty - th); x.lineTo(tx + th * 0.32, ty); x.lineTo(tx - th * 0.32, ty); x.fill(); }
+  // деревня: домики, окна вечером загораются
+  for (const [hx, hy, hw, wc, rc] of winHouses) {
+    x.fillStyle = mixHex(wc, '#2a2a36', nf); x.fillRect(hx, hy, hw, hw * 0.7);
+    x.fillStyle = mixHex(rc, '#2a1a1c', nf); x.beginPath(); x.moveTo(hx - 4, hy + 2); x.lineTo(hx + hw / 2, hy - hw * 0.5); x.lineTo(hx + hw + 4, hy + 2); x.fill();
+    x.fillStyle = nf > 0.4 ? '#ffd66b' : mixHex('#8ecdf7', '#4a6a8a', nf); x.fillRect(hx + hw * 0.36, hy + hw * 0.18, hw * 0.28, hw * 0.26);
+    if (nf > 0.4) { const gx = hx + hw * 0.5, gy = hy + hw * 0.31, rg = x.createRadialGradient(gx, gy, 1, gx, gy, hw * 0.55); rg.addColorStop(0, `rgba(255,207,106,${(nf - 0.4) * 0.7})`); rg.addColorStop(1, 'rgba(255,207,106,0)'); x.fillStyle = rg; x.fillRect(gx - hw, gy - hw, hw * 2, hw * 2); }
+  }
+  // ближний луг с тропинкой и заборчиком
+  gr = x.createLinearGradient(0, 165, 0, H);
+  gr.addColorStop(0, mixHex('#7fcf73', '#152a2e', nf)); gr.addColorStop(1, mixHex('#4c9a4a', '#0d1c1e', nf));
+  x.fillStyle = gr; x.beginPath(); x.moveTo(0, 195); x.quadraticCurveTo(110, 165, 210, 192); x.quadraticCurveTo(270, 205, 320, 185); x.lineTo(320, H); x.lineTo(0, H); x.fill();
+  x.fillStyle = mixHex('#e4cf9a', '#2a2a2a', nf); x.beginPath(); x.moveTo(120, H); x.quadraticCurveTo(140, 200, 118, 184); x.lineTo(124, 183); x.quadraticCurveTo(152, 202, 150, H); x.fill();
+  x.strokeStyle = mixHex('#f3e6cf', '#3a3a40', nf); x.lineWidth = 2;
+  x.beginPath(); for (let fx = 4; fx < 110; fx += 11) { const fy = 197 - fx * 0.17; x.moveTo(fx, fy + 12); x.lineTo(fx, fy); } x.moveTo(0, 201); x.lineTo(108, 183); x.moveTo(0, 206); x.lineTo(108, 188); x.stroke();
+  x.fillStyle = mixHex('#2f7a3a', '#0c1a1a', nf); // травинки
+  for (const [gx, gy, gh] of winGrass) x.fillRect(gx, gy - gh, 1.2, gh);
+  if (nf < 0.6) for (const [gx, gy, fc] of winFlowers) { x.fillStyle = fc; x.globalAlpha = 1 - nf; x.beginPath(); x.arc(gx, gy, 1.8, 0, 7); x.fill(); } x.globalAlpha = 1;
+  // большое дерево с кроной из нескольких тонов
+  x.fillStyle = mixHex('#7a5230', '#1a1614', nf); x.beginPath(); x.moveTo(246, 196); x.lineTo(249, 146); x.lineTo(255, 146); x.lineTo(259, 196); x.fill();
+  for (const [dx, dy, r, cc] of [[0, 2, 22, '#3f8a49'], [-16, 12, 16, '#3f8a49'], [16, 12, 16, '#3f8a49'], [-5, -4, 15, '#5aaa5e'], [9, 4, 12, '#6dbd68'], [-12, 8, 9, '#6dbd68']]) { x.fillStyle = mixHex(cc, '#10221f', nf); x.beginPath(); x.arc(252 + dx, 138 + dy, r, 0, 7); x.fill(); }
+  if (nf > 0.5) for (const [fx, fy, fp] of winFireflies) { x.globalAlpha = (nf - 0.5) * 2 * (0.4 + 0.6 * Math.max(0, Math.sin(t * 2 + fp))); x.fillStyle = '#e8ff8a'; x.beginPath(); x.arc(fx + Math.sin(t * 0.7 + fp) * 6, fy + Math.cos(t * 0.9 + fp) * 4, 1.4, 0, 7); x.fill(); }
+  x.globalAlpha = 1;
   winTex.needsUpdate = true;
 }
 {
@@ -1337,7 +1378,8 @@ function cleanliness() { return clamp(100 - state.poops.length * 6 - state.dirt,
 const sphereGeo = new THREE.SphereGeometry(1, 28, 18);
 const smallSphere = new THREE.SphereGeometry(1, 12, 8);
 const pinkMat = M(0xffb3c1, { roughness: 0.6 });
-const blackMat = M(0x0c0c0e, { roughness: 0.08 });
+const blackMat = new THREE.MeshPhysicalMaterial({ color: 0x0a0a0d, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03 });
+const earInMat = M(0xffa9b9, { roughness: 0.55, emissive: 0xff5c7c, emissiveIntensity: 0.12 });
 const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 const hitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false });
 const rgb = c => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
@@ -1348,7 +1390,7 @@ const furTexCache = {};
 function furTexture(breed, part, seed) {
   const key = breed.id + part + (breed.pattern === 'spots' ? seed : '');
   if (furTexCache[key]) return furTexCache[key];
-  const W = 128, H = 64, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const W = 256, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H;
   const ctx = c.getContext('2d'), img = ctx.createImageData(W, H), D = img.data;
   const fur = rgb(breed.fur), bel = rgb(breed.belly), acc = rgb(breed.accent ?? 0x222222), P = breed.pattern;
   let s = 7; for (const ch of String(seed)) s = (s * 31 + ch.charCodeAt(0)) >>> 0;
@@ -1358,7 +1400,8 @@ function furTexture(breed, part, seed) {
     const th = (py + 0.5) / H * Math.PI, ph = (px + 0.5) / W * Math.PI * 2;
     const x = -Math.cos(ph) * Math.sin(th), y = Math.cos(th), z = Math.sin(ph) * Math.sin(th);
     let col = fur;
-    if (part === 'body') {
+    if (part === 'cheek') col = P === 'points' ? fur : bel;
+    else if (part === 'body') {
       if (P === 'band') col = mix3(col, bel, smooth(0.32, 0.18, Math.abs(z - 0.05)));
       if (P === 'panda') col = mix3(col, bel, smooth(0.42, 0.3, Math.abs(z - 0.1)));
       if (P === 'stripe') col = mix3(col, acc, smooth(0.14, 0.05, Math.abs(x)) * smooth(0.1, 0.5, y));
@@ -1374,7 +1417,13 @@ function furTexture(breed, part, seed) {
       if (P !== 'points') col = mix3(col, bel, smooth(0.45, 0.8, z) * smooth(0.25, -0.15, y)); // мордочка
       col = mix3(col, bel, smooth(-0.35, -0.75, y));                               // подбородок
     }
-    const n = 1 + (Math.random() - 0.5) * 0.08 - smooth(0.5, 1, y) * 0.06;
+    if (part === 'cheek') { // румяные щёчки
+      const bl = Math.max(0, Math.abs(x) * 0.55 - y * 0.15 + z * 0.82 - 0.86) / 0.1;
+      col = mix3(col, [255, 150, 168], Math.min(1, bl) * 0.55);
+    }
+    // волоски: вытянутые вдоль меридиана штрихи + мелкий шум
+    let hs = (px * 374761393 + Math.floor(py / 3 + (px % 3)) * 668265263) >>> 0; hs = ((hs ^ (hs >>> 13)) * 1274126177) >>> 0;
+    const n = 1 + ((hs & 1023) / 1023 - 0.5) * 0.13 + (Math.random() - 0.5) * 0.05 - smooth(0.5, 1, y) * 0.06;
     const i = (py * W + px) * 4; D[i] = col[0] * n; D[i + 1] = col[1] * n; D[i + 2] = col[2] * n; D[i + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
@@ -1423,7 +1472,7 @@ function buildHamsterMesh(d) {
   const headM = new FurMat({ map: furTexture(breed, 'head', d.id), ...mo, ...soft });
   const furM = M(breed.fur, mo), bellyM = M(breed.belly, mo);
   const earM = M(breed.pattern === 'points' ? breed.accent : breed.fur, mo);
-  const cheekM = breed.pattern === 'points' ? furM : bellyM;
+  const cheekM = breed.pattern === 'shiny' ? bellyM : new FurMat({ map: furTexture(breed, 'cheek', d.id), ...mo, ...soft });
   const sp = (mat, sx, sy, sz, x, y, z, geo = sphereGeo) => { const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = true; return m; };
   const shells = [];
   const body = sp(bodyM, 0.44, 0.38, 0.54, 0, 0.38, 0); inner.add(body); addFur(body, bodyM, 'body', mo, shells);
@@ -1434,7 +1483,7 @@ function buildHamsterMesh(d) {
   const cheekL = sp(cheekM, 0.15, 0.13, 0.15, 0.17, -0.09, 0.11, smallSphere); const cheekR = sp(cheekM, 0.15, 0.13, 0.15, -0.17, -0.09, 0.11, smallSphere);
   head.add(cheekL, cheekR);
   const earL = new THREE.Group(); earL.position.set(0.2, 0.23, -0.03); head.add(earL);
-  earL.add(sp(earM, 0.11, 0.12, 0.04, 0, 0, 0, smallSphere)); earL.add(sp(pinkMat, 0.075, 0.085, 0.02, 0, 0, 0.025, smallSphere));
+  earL.add(sp(earM, 0.11, 0.12, 0.04, 0, 0, 0, smallSphere)); earL.add(sp(earInMat, 0.075, 0.085, 0.02, 0, 0, 0.025, smallSphere));
   earL.rotation.y = 0.35;
   const earR = earL.clone(); earR.position.x = -0.2; earR.rotation.y = -0.35; head.add(earR);
   const eyeL = new THREE.Group(); eyeL.position.set(0.15, 0.06, 0.255); head.add(eyeL);
@@ -1520,9 +1569,13 @@ class Hamster {
     this.label = document.createElement('div'); this.label.className = 'hlabel'; labelsEl.appendChild(this.label);
     this.labelText = '';
   }
-  dispose() { cage.remove(this.root); this.label.remove(); }
+  dispose() {
+    if (this.root.parent) this.root.parent.remove(this.root); this.label.remove();
+    const keep = new Set([sphereGeo, smallSphere, pinkMat, whiteMat, blackMat, earInMat, hitMat, ...Object.values(shellMatCache)]); // общие ресурсы и кэши шерсти не трогаем
+    this.root.traverse(o => { if (!o.geometry) return; if (!keep.has(o.geometry)) o.geometry.dispose(); [].concat(o.material).forEach(m => { if (m && !keep.has(m)) m.dispose(); }); });
+  }
   setAcc(id) {
-    const m = this.m; [m.accG, m.neckG].forEach(g => { while (g.children.length) g.remove(g.children[0]); });
+    const m = this.m; [m.accG, m.neckG].forEach(g => { while (g.children.length) dropObj(g.children[0]); });
     this.d.acc = id && ACCS[id] ? id : null;
     if (this.d.acc) (id === 'scarf' ? m.neckG : m.accG).add(buildAcc(id));
   }
@@ -1811,7 +1864,7 @@ let actx = null;
 function audio() {
   if (state.muted) return null;
   if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
-  if (actx.state === 'suspended') actx.resume();
+  if (actx.state !== 'running' && actx.state !== 'closed') actx.resume(); // iOS может сообщать 'interrupted'
   return actx;
 }
 const sfxLast = {};
@@ -1990,7 +2043,13 @@ function spawnTreasure(x, z, h, forceId) {
   if (h) toast(`✨ ${esc(h.d.name)} что-то ${gnd(h, 'выкопал', 'выкопала')}! Нажми на находку`);
   return g;
 }
-function removeTreasure(g) { cage.remove(g); const i = treasures.indexOf(g); if (i >= 0) treasures.splice(i, 1); }
+let keepRes = null; // общие геометрии и материалы — их не освобождаем
+function dropObj(g) { // убрать временный объект и освободить его геометрию и материалы (иначе копятся с каждой прогулкой и кладом)
+  if (g.parent) g.parent.remove(g);
+  keepRes = keepRes || new Set([seedGeo, seedMat, goldMat, glowMat, glowGold, balloonGeo, smallSphere, nutMat, gemMat, hitMat]);
+  g.traverse(o => { if (!o.isMesh) return; if (!keepRes.has(o.geometry)) o.geometry.dispose(); if (!keepRes.has(o.material)) o.material.dispose(); });
+}
+function removeTreasure(g) { dropObj(g); const i = treasures.indexOf(g); if (i >= 0) treasures.splice(i, 1); }
 function collectTreasure(g) {
   if (!treasures.includes(g)) return;
   const k = g.userData.kind, p = V(0, 0.5, 0); g.localToWorld(p);
@@ -2268,7 +2327,8 @@ $('#quests').addEventListener('pointerdown', e => { if (e.target.id === 'quests'
 
 // ============ walk mode ============
 const walk = { on: false, h: null, time: 0, got: 0, target: null, ball: null, seeds: [], keys: {}, fp: false, yaw: Math.PI, pitch: 0, bob: 0, joy: { x: 0, y: 0 },
-  y: 0, vy: 0, squash: 0, turbo: 0, pepperT: 0, kx: 0, kz: 0, balloons: [], peppers: [], stat: { seeds: 0, goals: 0, pins: 0, mouse: 0, balloons: 0, laps: 0 }, mission: null, missionDone: false, earned: 0, vacHit: false, lap: { i: 0, t: 0, on: false } };
+  y: 0, vy: 0, squash: 0, turbo: 0, pepperT: 0, kx: 0, kz: 0, balloons: [], peppers: [], stat: { seeds: 0, goals: 0, pins: 0, mouse: 0, balloons: 0, laps: 0 }, mission: null, missionDone: false, earned: 0, vacHit: false, lap: { i: 0, t: 0, on: false },
+  vel: V(0, 0, 0), spd: 0, turnV: 0, camYaw: Math.PI, camPitch: 0, bobA: 0, lookId: null, lookT: -1e9 }; // плавный ход, поворот и камера глазами хомяка
 const BALL_R = 0.8;
 const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 32, 20), new THREE.MeshPhysicalMaterial({ color: 0xbde0fe, transparent: true, opacity: 0.32, roughness: 0.05, metalness: 0, clearcoat: 1, depthWrite: false }));
 const ballLines = new THREE.Mesh(new THREE.TorusGeometry(BALL_R, 0.025, 6, 40), M(0x74c0fc));
@@ -2418,7 +2478,7 @@ function updateAir(dt, h) {
     const g = walk.balloons[i], u = g.userData; u.t += dt;
     u.b.position.y = u.y + Math.sin(u.t * 1.6) * 0.1; if (u.star) u.b.rotation.y += dt * 2; else g.rotation.z = Math.sin(u.t * 0.9) * 0.04;
     if (Math.hypot(g.position.x - bp.x, u.b.position.y - cy, g.position.z - bp.z) > BALL_R + 0.5) continue;
-    scene.remove(g); walk.balloons.splice(i, 1);
+    dropObj(g); walk.balloons.splice(i, 1);
     const p = V(g.position.x, u.b.position.y, g.position.z);
     burst(p, u.col, 22, { up: 2.5, spread: 3.2, size: 0.07 }); sfx(u.star ? 'level' : 'popb');
     walk.stat.balloons++; state.totals.balloons++; quest('balloons');
@@ -2442,7 +2502,7 @@ function updatePeppers(dt) {
   for (let i = walk.peppers.length - 1; i >= 0; i--) {
     const g = walk.peppers[i]; g.rotation.y += dt * 2.5; g.position.y = Math.sin(performance.now() / 280 + i) * 0.06;
     if (Math.hypot(g.position.x - bp.x, g.position.z - bp.z) > BALL_R + 0.4 || walk.y > 1) continue;
-    scene.remove(g); walk.peppers.splice(i, 1); walk.turbo = 6; sfx('turbo');
+    dropObj(g); walk.peppers.splice(i, 1); walk.turbo = 6; sfx('turbo');
     burst(V(g.position.x, 0.5, g.position.z), 0xff5a5f, 16, { up: 3, spread: 2.4, size: 0.06 });
     toast('🌶️ Острый перчик! Турбо-скорость на 6 секунд');
     walk.pepperT = 9;
@@ -2579,10 +2639,10 @@ function updateMission() {
   const el = $('#walkMission'); if (el._h !== txt) { el.innerHTML = txt; el._h = txt; }
 }
 function clearWalkExtras() {
-  walk.balloons.forEach(g => scene.remove(g)); walk.balloons = [];
-  walk.peppers.forEach(g => scene.remove(g)); walk.peppers = [];
+  walk.balloons.forEach(dropObj); walk.balloons = [];
+  walk.peppers.forEach(dropObj); walk.peppers = [];
   rings.forEach(r => { r.visible = false; });
-  walk.y = 0; walk.vy = 0; walk.turbo = 0; walk.kx = walk.kz = 0; walk.squash = 0; ballGrp.scale.set(1, 1, 1); ballGrp.position.y = BALL_R;
+  walk.y = 0; walk.vy = 0; walk.turbo = 0; walk.kx = walk.kz = 0; walk.squash = 0; walk.vel.set(0, 0, 0); ballGrp.scale.set(1, 1, 1); ballGrp.position.y = BALL_R;
 }
 // ---- вид от первого лица ----
 function setFp(on) {
@@ -2594,7 +2654,9 @@ function setFp(on) {
   controls.enabled = !walk.fp; h.root.visible = !walk.fp; ballGrp.visible = !walk.fp;
   camera.fov = walk.fp ? (innerWidth < innerHeight ? 88 : 74) : 45; camera.updateProjectionMatrix();
   if (walk.fp) {
-    walk.yaw = h.heading; walk.pitch = 0.1;
+    walk.yaw = walk.camYaw = h.heading; walk.pitch = walk.camPitch = 0.1; walk.turnV = 0;
+    const bp = ballGrp.position, sy = Math.sin(walk.yaw), cy = Math.cos(walk.yaw); // сразу на место глаз — без кадра «сверху»
+    camera.position.set(bp.x + sy * 0.12, 1.1 + walk.y, bp.z + cy * 0.12); camera.lookAt(camera.position.x + sy, camera.position.y + 0.1, camera.position.z + cy);
     $('#fpSnout').style.setProperty('--fur', '#' + h.d.fur.toString(16).padStart(6, '0'));
   } else {
     controls.target.set(ballGrp.position.x, 1.2, ballGrp.position.z);
@@ -2611,11 +2673,12 @@ function startWalk(h) {
   if (wait > 0) { toast(`${esc(h.d.name)} уже ${gnd(h, 'гулял', 'гуляла')}. Следующая прогулка через ~${wait} ч`); return; }
   h.d.walkReadyAt = gameNow() + WALK_COOLDOWN; quest('walk'); state.totals.walks++;
   h.interrupt(); h.outside = true;
-  walk.on = true; walk.h = h; walk.time = WALK_TIME; walk.got = 0; walk.target = null; walk.bob = 0; walk.joy.x = walk.joy.y = 0;
+  walk.on = true; walk.h = h; walk.time = WALK_TIME; walk.got = 0; walk.target = null; walk.bob = 0; walk.joy.x = walk.joy.y = 0; walk.vel.set(0, 0, 0); walk.spd = 0; walk.turnV = 0; walk.bobA = 0;
   walk.stat = { seeds: 0, goals: 0, pins: 0, mouse: 0, balloons: 0, laps: 0 }; walk.mission = pick(MISSIONS); walk.missionDone = false; walk.earned = 0; walk.vacHit = false; walk.pepperT = 4;
   clearWalkExtras(); resetLap();
   ballGrp.position.set(0, BALL_R, 8.4); ballGrp.visible = true; h.heading = Math.PI;
   scene.attach(h.root);
+  camera.clearViewOffset(); // сдвиг кадра под карточку хомяка (телефон) на прогулке не нужен — иначе шар и горизонт уезжают вверх
   walk.camOff = camera.position.clone().sub(controls.target);
   camera.position.copy(controls.target).addScaledVector(walk.camOff.clone().normalize(), Math.min(walk.camOff.length(), 12));
   resetToyBall(false); resetPins();
@@ -2627,7 +2690,7 @@ function startWalk(h) {
   document.body.classList.add('walking'); $('#walkHud').classList.add('show'); $('#bottom').style.display = 'none';
   select(null);
   setFp(!!state.fpv);
-  toast(walk.fp ? 'Джойстик — бежать, проведи по экрану — осмотреться 👀' : 'Нажимай на пол или тяни джойстик. Кнопка «Прыг» — прыжок 🎈');
+  toast(walk.fp ? 'Джойстик — бежать и шагать вбок, води пальцем по экрану — смотреть 👀' : 'Нажимай на пол или тяни джойстик. Кнопка «Прыг» — прыжок 🎈');
   updateMission();
   grantWish(h, 'walk'); guideEvent('walk'); // после walk.on — попапы подождут конца прогулки
 }
@@ -2638,7 +2701,7 @@ function endWalk() {
   document.body.classList.remove('fpv'); controls.enabled = true; h.root.visible = true;
   if (camera.fov !== 45) { camera.fov = 45; camera.updateProjectionMatrix(); }
   controls.target.set(ballGrp.position.x, 1.2, ballGrp.position.z);
-  walk.seeds.forEach(s => scene.remove(s)); walk.seeds = []; clearWalkExtras();
+  walk.seeds.forEach(dropObj); walk.seeds = []; clearWalkExtras();
   SECRETS.forEach(s => { s.mark.visible = false; });
   cage.attach(h.root);
   if (walk.camOff) camera.position.copy(controls.target).add(walk.camOff);
@@ -2663,28 +2726,43 @@ function updateWalk(dt) {
   if (walk.time <= 0 || h.d.energy <= 3) { endWalk(); return; }
   // ввод: клавиши + джойстик
   const K = walk.keys;
-  let ix = walk.joy.x, iy = walk.joy.y;
+  let ix = walk.joy.x, iy = walk.joy.y, turn = 0;
   if (K.KeyW || K.ArrowUp) iy += 1; if (K.KeyS || K.ArrowDown) iy -= 1;
-  if (K.KeyA || K.ArrowLeft) ix -= 1; if (K.KeyD || K.ArrowRight) ix += 1;
+  if (walk.fp) { // глазами: A/D — шаг вбок, стрелки ←/→ и Q/E — поворот
+    if (K.KeyA) ix -= 1; if (K.KeyD) ix += 1;
+    if (K.ArrowLeft || K.KeyQ) turn += 1; if (K.ArrowRight || K.KeyE) turn -= 1;
+    // одним пальцем: джойстик вбок ещё и мягко поворачивает взгляд; если смотрят вторым пальцем — чистый шаг вбок
+    const jx = walk.joy.x; if (jx && walk.lookId === null && performance.now() - walk.lookT > 1500) turn -= jx * Math.abs(jx) * 0.42;
+  } else { if (K.KeyA || K.ArrowLeft) ix -= 1; if (K.KeyD || K.ArrowRight) ix += 1; }
   ix = clamp(ix, -1, 1); iy = clamp(iy, -1, 1);
-  const dir = V(0, 0, 0); let speedK = 1, manual = false;
+  if (walk.fp) { walk.turnV = lerp(walk.turnV, turn * 2.2, 1 - Math.exp(-10 * dt)); if (Math.abs(walk.turnV) < 1e-3) walk.turnV = 0; walk.yaw += walk.turnV * dt; }
+  const dir = V(0, 0, 0), want = V(0, 0, 0); let manual = false;
   if (ix || iy) {
     manual = true; walk.target = null; targetRing.visible = false;
-    if (walk.fp) {
-      walk.yaw -= ix * 2.4 * dt;
-      dir.set(Math.sin(walk.yaw) * iy, 0, Math.cos(walk.yaw) * iy); speedK = Math.abs(iy) * (iy < 0 ? 0.6 : 1);
+    if (walk.fp) { // вперёд/назад и вбок относительно взгляда; назад и вбок чуть медленнее
+      const sy = Math.sin(walk.yaw), cy = Math.cos(walk.yaw), f = iy * (iy < 0 ? 0.65 : 1), sd = ix * 0.85;
+      want.set(sy * f - cy * sd, 0, cy * f + sy * sd);
     } else {
       const f = V(controls.target.x - camera.position.x, 0, controls.target.z - camera.position.z).normalize();
-      dir.set(f.x * iy - f.z * ix, 0, f.z * iy + f.x * ix); speedK = Math.min(1, dir.length());
+      want.set(f.x * iy - f.z * ix, 0, f.z * iy + f.x * ix);
     }
-  } else if (walk.target) { dir.subVectors(walk.target, bp); dir.y = 0; if (dir.length() < 0.15) { walk.target = null; targetRing.visible = false; dir.set(0, 0, 0); } }
+    if (want.lengthSq() > 1) want.normalize();
+  } else if (walk.target) {
+    want.subVectors(walk.target, bp); want.y = 0; const d = want.length();
+    if (d < 0.15) { walk.target = null; targetRing.visible = false; want.set(0, 0, 0); } else want.multiplyScalar(Math.min(1, Math.max(0.3, d / 0.9)) / d); // у цели плавно притормаживаем
+  }
+  // плавный разгон и торможение вместо рывков
+  want.multiplyScalar(3.5 * (walk.turbo > 0 ? 1.6 : 1));
+  walk.vel.lerp(want, 1 - Math.exp(-(want.lengthSq() >= walk.vel.lengthSq() ? 9 : 8) * dt));
   let moving = false;
-  if (dir.lengthSq() > 1e-4) {
-    dir.normalize(); const sp = 3.5 * speedK * (walk.turbo > 0 ? 1.6 : 1) * dt; moving = true;
+  const vlen = walk.vel.length();
+  if (vlen < 0.04 && !want.lengthSq()) walk.vel.set(0, 0, 0);
+  if (vlen >= 0.04 && dt > 0) {
+    dir.copy(walk.vel).divideScalar(vlen); const sp = vlen * dt; moving = true;
     const np = bp.clone().addScaledVector(dir, sp);
     np.x = clamp(np.x, ROOM.minX, ROOM.maxX); np.z = clamp(np.z, ROOM.minZ, ROOM.maxZ);
-    pushOut(np, BALL_R);
-    if (np.distanceTo(bp) < sp * 0.3) {
+    pushOut(np, BALL_R); pushOut(np, BALL_R); // второй проход — чтобы не застревать между двумя препятствиями
+    if (!(walk.fp && manual) && np.distanceTo(bp) < sp * 0.3) { // глазами упёрлись лбом — просто стоим, без сноса вбок
       // упёрлись — пробуем скользить вдоль препятствия
       const ax = pushOut(bp.clone().add(V(Math.sign(dir.x || rand(-1, 1)) * sp, 0, 0)), BALL_R);
       const az = pushOut(bp.clone().add(V(0, 0, Math.sign(dir.z || rand(-1, 1)) * sp)), BALL_R);
@@ -2693,15 +2771,24 @@ function updateWalk(dt) {
     }
     const moved = np.clone().sub(bp); const dist = moved.length();
     if (walk.target && dist < sp * 0.2) { walk.stuck = (walk.stuck || 0) + dt; if (walk.stuck > 0.4) { walk.target = null; targetRing.visible = false; walk.stuck = 0; } } else walk.stuck = 0;
+    // препятствие «съело» часть хода — гасим скорость только в стену, вдоль стены едем дальше (не липнем и не копим разгон в стену)
+    const cn = np.clone().sub(bp).addScaledVector(dir, -sp);
+    if (cn.lengthSq() > 1e-8) {
+      cn.normalize(); const vn = walk.vel.dot(cn); if (vn < 0) walk.vel.addScaledVector(cn, -vn);
+      if (walk.fp && manual) { const wl = want.length(), tl = walk.vel.length(); if (tl > wl * 0.08 && tl < wl * 0.5) walk.vel.multiplyScalar(wl * 0.5 / tl); } // глазами: вдоль мебели скользим не слишком медленно
+    }
+    walk.spd = lerp(walk.spd, dist / dt, 1 - Math.exp(-8 * dt));
     bp.copy(np);
     if (dist > 1e-5) {
       const axis = V(moved.z, 0, -moved.x).normalize();
       ballSpin.rotateOnWorldAxis(axis, dist / BALL_R);
       const ang = Math.atan2(moved.x, moved.z);
       if (!(walk.fp && manual)) h.turnTo(ang, dt);
-      if (walk.fp && !manual) { let d = ang - walk.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); walk.yaw += d * Math.min(1, dt * 4.5); }
+      if (walk.fp && !manual && walk.target && walk.lookId === null && performance.now() - walk.lookT > 800) { let d = ang - walk.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); walk.yaw += d * Math.min(1, dt * 4.5); }
     }
-  }
+  } else walk.spd = lerp(walk.spd, 0, 1 - Math.exp(-8 * dt));
+  // на ходу, если давно не смотрели пальцем, взгляд сам потихоньку выравнивается к горизонту (меньше укачивает)
+  if (walk.fp && walk.spd > 1.2 && walk.lookId === null && performance.now() - walk.lookT > 1500) walk.pitch += (0.04 - walk.pitch) * Math.min(1, dt * 0.7);
   if (walk.kx || walk.kz) { // отскок от пылесоса
     const kp = pushOut(V(bp.x + walk.kx * dt, 0, bp.z + walk.kz * dt), BALL_R); bp.x = kp.x; bp.z = kp.z;
     const k = Math.exp(-5 * dt); walk.kx *= k; walk.kz *= k; if (Math.hypot(walk.kx, walk.kz) < 0.25) walk.kx = walk.kz = 0;
@@ -2714,7 +2801,7 @@ function updateWalk(dt) {
   for (let i = walk.seeds.length - 1; i >= 0; i--) {
     const s = walk.seeds[i]; s.userData.seed.rotation.y += dt * 2; s.userData.seed.position.y = 0.35 + Math.sin(performance.now() / 300 + i) * 0.08;
     if (s.position.distanceTo(V(bp.x, 0, bp.z)) < BALL_R + 0.35) {
-      scene.remove(s); walk.seeds.splice(i, 1); walk.got++; walk.stat.seeds++; state.totals.seeds++; sfx('collect'); quest('seeds');
+      dropObj(s); walk.seeds.splice(i, 1); walk.got++; walk.stat.seeds++; state.totals.seeds++; sfx('collect'); quest('seeds');
       burst(V(s.position.x, 0.4, s.position.z), s.userData.gold ? 0xffc83d : 0xffe08a, 12, { up: 3, spread: 2 });
       const gold = s.userData.gold;
       h.d.fun = Math.min(100, h.d.fun + (gold ? 10 : 3)); h.d.hunger = Math.min(100, h.d.hunger + 1);
@@ -2726,13 +2813,18 @@ function updateWalk(dt) {
   updateSecrets(dt);
   // камера
   if (walk.fp) {
-    if (moving) walk.bob += dt * 11;
-    const sy = Math.sin(walk.yaw), cy = Math.cos(walk.yaw), cp = Math.cos(walk.pitch);
-    camera.position.set(bp.x + sy * 0.12, 1.1 + walk.y + Math.sin(walk.bob) * 0.03, bp.z + cy * 0.12);
-    const fovW = (innerWidth < innerHeight ? 88 : 74) + (walk.turbo > 0 ? 10 : 0); if (Math.abs(camera.fov - fovW) > 0.1) { camera.fov = lerp(camera.fov, fovW, Math.min(1, dt * 6)); camera.updateProjectionMatrix(); }
-    camera.lookAt(camera.position.x + sy * cp, camera.position.y + Math.sin(walk.pitch), camera.position.z + cy * cp);
+    // покачивание зависит от реальной скорости и мягко затухает; в прыжке не качаем
+    const sk = Math.min(1, walk.spd / 3.5);
+    walk.bobA = lerp(walk.bobA, walk.y > 0 ? 0 : 0.02 * sk, 1 - Math.exp(-6 * dt)); walk.bob += dt * (7 + 5 * sk);
+    // камера мягко догоняет взгляд — без рывков от пальца и поворотов к цели
+    const kc = 1 - Math.exp(-22 * dt); let dy = walk.yaw - walk.camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    walk.camYaw += dy * kc; walk.camPitch += (walk.pitch - walk.camPitch) * kc;
+    const sy = Math.sin(walk.camYaw), cy = Math.cos(walk.camYaw), cp = Math.cos(walk.camPitch);
+    camera.position.set(bp.x + sy * 0.12, 1.1 + walk.y + Math.sin(walk.bob) * walk.bobA, bp.z + cy * 0.12);
+    const fovW = (innerWidth < innerHeight ? 88 : 74) + (walk.turbo > 0 ? 6 : 0); if (Math.abs(camera.fov - fovW) > 0.1) { camera.fov = lerp(camera.fov, fovW, Math.min(1, dt * 3)); camera.updateProjectionMatrix(); }
+    camera.lookAt(camera.position.x + sy * cp, camera.position.y + Math.sin(walk.camPitch), camera.position.z + cy * cp);
     controls.target.set(bp.x, 1.2, bp.z);
-    $('#fpSnout').style.transform = `translate(-50%, ${(Math.sin(walk.bob) * 5 + 5).toFixed(1)}px)`;
+    $('#fpSnout').style.transform = `translate(-50%, ${(Math.sin(walk.bob) * walk.bobA * 220 + 5).toFixed(1)}px)`;
   } else {
     const want = V(bp.x, 1.2 + walk.y * 0.5, bp.z);
     const delta = want.sub(controls.target).multiplyScalar(Math.min(1, dt * 3));
@@ -2755,24 +2847,32 @@ addEventListener('blur', () => { walk.keys = {}; walk.joy.x = walk.joy.y = 0; })
     let x = (e.clientX - r.left - R) / (R * 0.8), y = (e.clientY - r.top - R) / (R * 0.8); const l = Math.hypot(x, y);
     if (l > 1) { x /= l; y /= l; }
     knob.style.transform = `translate(${(x * R * 0.6).toFixed(1)}px, ${(y * R * 0.6).toFixed(1)}px)`;
-    walk.joy.x = Math.abs(x) < 0.18 ? 0 : x; walk.joy.y = Math.abs(y) < 0.18 ? 0 : -y;
+    const dz = v => Math.abs(v) < 0.16 ? 0 : Math.sign(v) * (Math.abs(v) - 0.16) / 0.84; // мёртвая зона без скачка на её краю
+    walk.joy.x = dz(x); walk.joy.y = -dz(y);
   };
-  const end = e => { if (e.pointerId !== id) return; id = null; walk.joy.x = walk.joy.y = 0; knob.style.transform = ''; };
-  joy.addEventListener('pointerdown', e => { id = e.pointerId; try { joy.setPointerCapture(id); } catch (err) {} set(e); e.preventDefault(); });
+  const end = e => { if (e.pointerId !== id) return; id = null; walk.joy.x = walk.joy.y = 0; knob.style.transform = ''; joy.classList.remove('on'); };
+  joy.addEventListener('pointerdown', e => { if (id !== null) return; id = e.pointerId; try { joy.setPointerCapture(id); } catch (err) {} joy.classList.add('on'); set(e); e.preventDefault(); });
   joy.addEventListener('pointermove', e => { if (e.pointerId === id) set(e); });
   joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
 }
 // осмотреться пальцем/мышью в виде от первого лица
 {
   let look = null; const el = renderer.domElement;
-  el.addEventListener('pointerdown', e => { if (walk.on && walk.fp) look = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+  // чувствительность от размера экрана: свайп через весь телефон ≈ 140°
+  const sens = () => 2.4 / Math.max(320, Math.min(innerWidth, innerHeight));
+  el.addEventListener('pointerdown', e => {
+    if (!walk.on || !walk.fp || look) return; // второй палец на экране не перехватывает взгляд
+    look = { id: e.pointerId, x: e.clientX, y: e.clientY }; walk.lookId = e.pointerId;
+    try { el.setPointerCapture(e.pointerId); } catch (err) {}
+  });
   el.addEventListener('pointermove', e => {
     if (!look || look.id !== e.pointerId || !walk.on || !walk.fp) return;
-    walk.yaw -= (e.clientX - look.x) * 0.0055; walk.pitch = clamp(walk.pitch - (e.clientY - look.y) * 0.004, -0.55, 0.75);
-    look.x = e.clientX; look.y = e.clientY; walk.h.heading = walk.yaw;
+    const k = sens();
+    walk.yaw -= (e.clientX - look.x) * k; walk.pitch = clamp(walk.pitch - (e.clientY - look.y) * k * 0.8, -0.6, 0.75);
+    look.x = e.clientX; look.y = e.clientY; look.m = true; walk.h.heading = walk.yaw; walk.lookT = performance.now();
   });
-  const stop = e => { if (look && look.id === e.pointerId) look = null; };
-  el.addEventListener('pointerup', stop); el.addEventListener('pointercancel', stop);
+  const stop = e => { if (look && look.id === e.pointerId) { if (look.m) walk.lookT = performance.now(); look = null; walk.lookId = null; } };
+  el.addEventListener('pointerup', stop); el.addEventListener('pointercancel', stop); el.addEventListener('lostpointercapture', stop);
 }
 
 // ============ picking ============
@@ -2780,12 +2880,14 @@ const raycaster = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const floorPlane = new THREE.Plane(V(0, 1, 0), 0);
 let downAt = null;
-renderer.domElement.addEventListener('pointerdown', e => { downAt = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+renderer.domElement.addEventListener('pointerdown', e => { downAt = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp }; });
 renderer.domElement.addEventListener('pointerup', e => {
-  if (!downAt) return;
-  const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
+  if (!downAt || downAt.id !== e.pointerId) return;
+  const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y), held = e.timeStamp - downAt.t;
   downAt = null;
-  if (moved > 8) return;
+  if (moved > (walk.on && e.pointerType === 'touch' ? 12 : 8)) return;
+  // на прогулке ход — только по короткому тапу: медленный свайп или долгое касание — это «осмотреться»; при зажатом джойстике тап не нужен
+  if (walk.on && (held > 380 || (walk.fp && (walk.joy.x || walk.joy.y)))) return;
   ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
   if (walk.on) {
@@ -3189,6 +3291,7 @@ function fitCamera(force) {
   const k = Math.max(1, 0.82 / asp); // узкий экран — отъезжаем дальше
   controls.maxDistance = 28 * k;
   if (force || Math.abs(k - lastFit) > 0.15) {
+    if (walk.on) { if (walk.camOff) walk.camOff.setLength(17.4 * k); lastFit = k; return; } // поворот телефона на прогулке: камеру прогулки не трогаем, а вид клетки поправим к возвращению
     const dir = camera.position.clone().sub(controls.target).normalize();
     camera.position.copy(controls.target).addScaledVector(dir, 17.4 * k);
     lastFit = k;

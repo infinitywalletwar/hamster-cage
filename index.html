@@ -332,6 +332,11 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+// рельеф (bumpMap) на вырожденных пикселях давал нормаль нулевой длины -> NaN -> чёрные точки и испорченные отражения
+THREE.ShaderChunk.bumpmap_pars_fragment = THREE.ShaderChunk.bumpmap_pars_fragment
+  .replace('vec3 vSigmaX = normalize( dFdx( surf_pos.xyz ) );\n\t\tvec3 vSigmaY = normalize( dFdy( surf_pos.xyz ) );',
+    'vec3 sdx = dFdx( surf_pos.xyz ), sdy = dFdy( surf_pos.xyz );\n\t\tif ( dot( sdx, sdx ) < 1e-14 || dot( sdy, sdy ) < 1e-14 ) return surf_norm;\n\t\tvec3 vSigmaX = normalize( sdx );\n\t\tvec3 vSigmaY = normalize( sdy );')
+  .replace('return normalize( abs( fDet ) * surf_norm - vGrad );', 'vec3 nn = abs( fDet ) * surf_norm - vGrad;\n\t\treturn dot( nn, nn ) > 1e-14 ? normalize( nn ) : surf_norm;');
 
 // ============ helpers ============
 const $ = s => document.querySelector(s);
@@ -518,8 +523,10 @@ lamp.position.set(-12.5, 7.2, -6);
 scene.add(lamp);
 const fill = new THREE.DirectionalLight(0xbcd4ff, 0.45); // холодная подсветка с другой стороны — объём без лишних теней
 fill.position.set(-10, 8, -6); scene.add(fill);
+const moon = new THREE.DirectionalLight(0x8ea6ff, 0); moon.position.set(7, 9, -13); scene.add(moon); // ночью из окна — голубой лунный свет
 // мягкий свет окружения: металл, стекло и пластик выглядят объёмнее
-try { scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.4; } catch (e) {}
+let baseEnv = null;
+try { baseEnv = scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.4; } catch (e) {}
 
 // постобработка: мягкое свечение ярких вещей (гирлянда, окно, лампа). Отключается сама на слабых устройствах
 // + мягкие тени в углах и щелях (ambient occlusion), «миниатюрная» глубина резкости и цветокоррекция
@@ -667,7 +674,7 @@ const sandTex = canvasTex(128, 128, (x, w, h) => {
 // ============ materials ============
 const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...o });
 const VELVET = (color, sheenColor, o = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: 1, bumpMap: fabricBump, bumpScale: 1.6, sheen: 1, sheenRoughness: 0.45, sheenColor, ...o }); // ткань с бархатным отливом
-const metalMat = M(0xd8dde2, { metalness: 0.7, roughness: 0.35 });
+const metalMat = M(0xf2f5f8, { metalness: 0.7, roughness: 0.24 }); // хром: отражает комнату
 const trayMat = M(0x7fd1c1, { roughness: 0.5 });
 const rimMat = M(0x5fb3a3, { roughness: 0.5 });
 const woodMat = M(0xc89b6d);
@@ -2939,7 +2946,7 @@ function renderShop() {
       const key = kind + '_' + k, own = state.decor.owned.includes(key), on = state.decor[kind] === k;
       card(it.e, `${label}: ${it.name.toLowerCase()}`, own ? (on ? 'Сейчас в клетке' : 'Уже куплено — можно поставить') : 'Сделай клетку уютнее!', it.price, on ? '✔ Выбрано' : '', on ? false : own || state.coins >= it.price, () => {
         if (!own) { if (state.coins < it.price) return; state.coins -= it.price; state.decor.owned.push(key); addXp(5); }
-        state.decor[kind] = k; applyDecor(); sfx('pop'); toast(`${it.e} ${label}: ${it.name.toLowerCase()}`); renderShop(); updateHud(); save();
+        state.decor[kind] = k; applyDecor(); probeSoon(); sfx('pop'); toast(`${it.e} ${label}: ${it.name.toLowerCase()}`); renderShop(); updateHud(); save();
       }, on ? 'Выбрано' : own ? 'Поставить' : null);
     });
     sect('tray', TRAYS, 'Поддон'); sect('bed', BEDS, 'Подстилка');
@@ -2975,7 +2982,7 @@ function updateLighting(dt = 0) {
   hemi.intensity = 0.3 + dl * 0.34;
   hemi.color.copy(hemiNight).lerp(hemiDay, dl);
   scene.environmentIntensity = 0.1 + dl * 0.24;
-  fill.intensity = 0.12 + dl * 0.38; winMat.color.setScalar(1 + dl * 0.25);
+  fill.intensity = 0.12 + dl * 0.38; moon.intensity = (1 - dl) * 0.7; winMat.color.setScalar(1 + dl * 0.25);
   if (bloom) { bloom.strength = 0.1 + (1 - dl) * 0.42; bloom.threshold = 1.0 + dl * 0.35; } // днём — только лёгкий блик, ночью — уютное свечение
   wallM.emissiveIntensity = rugM.emissiveIntensity = panelM.emissiveIntensity = 0.07 + dl * 0.17; ceilM.emissiveIntensity = 0.04 + dl * 0.26;
   screenM.color.setHex(0x9fd8ff).multiplyScalar(0.55 + (1 - dl) * 1.1); ceilGlowM.emissiveIntensity = 0.15 + (1 - dl) * 0.5; // замена отражённого света для дешёвых материалов
@@ -3014,6 +3021,25 @@ function tickGameTime(gdt) {
     save();
   }
 }
+
+// ---- живые отражения: комната снимается в кубическую карту — лак, хром и стекло отражают настоящую комнату ----
+let probeEnv = null, probeT = 0;
+const probeRT = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
+const probeCam = new THREE.CubeCamera(0.1, 80, probeRT); probeCam.position.set(0, 3.4, 6.5); scene.add(probeCam);
+const probePM = new THREE.PMREMGenerator(renderer);
+function refreshProbe() {
+  if (QS.get('probe') === '0') return;
+  try {
+    const m = state.minutes, bv = ballGrp.visible;
+    state.minutes = 12 * 60; updateLighting(0); ballGrp.visible = false; scene.environment = baseEnv; // без обратной связи: снимок освещён студийной картой // снимаем при дневном свете, ночью отражения просто тускнеют
+    probeCam.update(renderer, scene);
+    state.minutes = m; ballGrp.visible = bv; updateLighting(0);
+    const rt = probePM.fromCubemap(probeRT.texture);
+    if (probeEnv) probeEnv.dispose();
+    probeEnv = rt; scene.environment = rt.texture;
+  } catch (e) {}
+}
+function probeSoon() { clearTimeout(probeT); probeT = setTimeout(refreshProbe, 300); }
 
 // ============ main loop ============
 const clock = new THREE.Clock();
@@ -3137,7 +3163,7 @@ offlineSummary();
 ensureQuests(); renderQuests(); applyDecor();
 updateHud(true); renderGuide();
 updateLighting();
-applyQuality(gfxMode() === 'fast' ? 4 : 0); renderGfxBtn();
+applyQuality(gfxMode() === 'fast' ? 4 : 0); renderGfxBtn(); setTimeout(refreshProbe, 500);
 $('#loading').remove();
 window.__gameStarted = true;
 if (!state.seenHelp) { $('#help').classList.add('show'); $('#guide').classList.remove('show'); }
@@ -3148,7 +3174,7 @@ window.game = {
   state, hamsters, walk, toyObjs, cleanliness, camera, controls, renderer, scene,
   actFeed, actWater, actClean, actPet, actTreat, startWalk, endWalk, select, openShop,
   quest, ensureQuests, renderQuests, burst,
-  setFurLevel, get fxOn() { return fxOn; }, set fxOn(v) { fxOn = !!v && !!fx; }, get qLevel() { return qLevel; }, applyQuality, get gtao() { return gtao; }, get look() { return look; },
+  setFurLevel, get fxOn() { return fxOn; }, set fxOn(v) { fxOn = !!v && !!fx; }, get qLevel() { return qLevel; }, applyQuality, refreshProbe, get probeEnv() { return probeEnv; }, get gtao() { return gtao; }, get look() { return look; },
   setFp, walkJump, TRAMP, MISSIONS, RING_PTS, rings, mouse, vac, spawnBalloon, spawnPepper, updateMission, ball: ballGrp, toyBall, pins, SECRETS, ROOM, GOAL, TUBE, pushOut, updateRoomToys, resetToyBall,
   level, addXp, popup, closePopups, spawnTreasure, collectTreasure, treasures, grantWish, WISHES, checkAch, ACHS, BREEDS, guideEvent, buyHamster, giveAway, renderShop, offlineSummary,
   get selected() { return selected; },

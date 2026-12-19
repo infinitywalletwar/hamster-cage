@@ -162,6 +162,8 @@
   #walkJump b{display:block;font-size:30px;line-height:1}
   #walkJump:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.2)}
   body.walking #walkJump{display:block}
+  #lookSens{position:fixed;right:22px;bottom:146px;height:40px;padding:0 12px;border-radius:20px;background:rgba(255,255,255,.88);color:var(--ink,#4a3b2a);font-weight:800;font-size:13px;box-shadow:0 0 0 2px var(--accent) inset,0 4px 10px rgba(0,0,0,.15);z-index:6;display:none;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+  body.walking.fpv #lookSens{display:block}
   #walkHud{z-index:6;top:64px;left:50%;transform:translateX(-50%);display:none;padding:10px 16px;gap:12px;align-items:center;font-weight:800}
   #walkHud.show{display:flex}
   #walkHud{white-space:nowrap}
@@ -196,6 +198,7 @@
     body.walking #toast{top:194px}
     #walkMission{top:152px;font-size:12.5px;padding:6px 10px}
     #walkJump{right:14px;bottom:24px;width:88px;height:88px;font-size:13px}
+    #lookSens{right:14px;bottom:126px;height:38px;font-size:12px;padding:0 10px}
     .act .e{font-size:21px}
     #walkHud{top:96px;padding:8px 10px;gap:8px;font-size:13px}
     #walkHud button{padding:7px 9px;font-size:12px}
@@ -262,6 +265,7 @@
 <div id="walkMission" class="hud card"></div>
 <div id="joy"><i></i></div>
 <button id="walkJump"><b>⤴</b>Прыг</button>
+<button id="lookSens" title="Скорость обзора">👆 Обзор</button>
 <div id="fpv"><div class="rim"></div><div id="fpSnout"></div></div>
 <div id="guide" class="hud card"><span id="guideTxt"></span><small id="guideStep"></small></div>
 <div id="toast" class="hud"></div>
@@ -452,7 +456,7 @@ function defaultState() {
     quests: null,
     decor: { owned: ['tray_mint', 'bed_wood'], tray: 'mint', bed: 'wood' },
     totals: { feed: 0, pet: 0, seeds: 0, walks: 0, treasure: 0, wishes: 0, poop: 0, treats: 0, goals: 0, pins: 0, balloons: 0, mice: 0, laps: 0, missions: 0 }, bestLap: 0, gfx: 'auto',
-    xp: 0, accs: [], album: [], ach: {}, guide: 0, lastSeen: 0, found: {}, fpv: false,
+    xp: 0, accs: [], album: [], ach: {}, guide: 0, lastSeen: 0, found: {}, fpv: false, lookSens: 1,
   };
 }
 let state;
@@ -2668,12 +2672,17 @@ function clearWalkExtras() {
   walk.y = 0; walk.vy = 0; walk.turbo = 0; walk.kx = walk.kz = 0; walk.squash = 0; walk.vel.set(0, 0, 0); ballGrp.scale.set(1, 1, 1); ballGrp.position.y = BALL_R;
 }
 // ---- вид от первого лица ----
+const fpSnout = $('#fpSnout');
+// скорость обзора пальцем/мышью: радиан на короткую сторону экрана
+const LOOK_SENS = [{ k: 1.3, e: '🐢', name: 'медленно' }, { k: 1.9, e: '👆', name: 'обычно' }, { k: 2.7, e: '⚡', name: 'быстро' }];
+const lookSens = () => LOOK_SENS[clamp(state.lookSens | 0, 0, LOOK_SENS.length - 1)];
+function renderLookSens() { const L = lookSens(); $('#lookSens').textContent = `${L.e} Обзор`; $('#lookSens').title = 'Скорость обзора: ' + L.name; }
 function setFp(on) {
   walk.fp = !!on; state.fpv = walk.fp;
   if (!walk.on) return;
   const h = walk.h;
   document.body.classList.toggle('fpv', walk.fp);
-  $('#walkCam').textContent = walk.fp ? '🎥 Со стороны' : '👁 Глазами хомяка';
+  $('#walkCam').textContent = walk.fp ? '🎥 Со стороны' : '👁 Глазами хомяка'; renderLookSens();
   controls.enabled = !walk.fp; h.root.visible = !walk.fp; ballGrp.visible = !walk.fp;
   camera.fov = walk.fp ? (innerWidth < innerHeight ? 88 : 74) : 45; camera.updateProjectionMatrix();
   if (walk.fp) {
@@ -2754,11 +2763,10 @@ function updateWalk(dt) {
   if (walk.fp) { // глазами: A/D — шаг вбок, стрелки ←/→ и Q/E — поворот
     if (K.KeyA) ix -= 1; if (K.KeyD) ix += 1;
     if (K.ArrowLeft || K.KeyQ) turn += 1; if (K.ArrowRight || K.KeyE) turn -= 1;
-    // одним пальцем: джойстик вбок ещё и мягко поворачивает взгляд; если смотрят вторым пальцем — чистый шаг вбок
-    const jx = walk.joy.x; if (jx && walk.lookId === null && performance.now() - walk.lookT > 1500) turn -= jx * Math.abs(jx) * 0.42;
+    // джойстик вбок — только шаг вбок: взгляд поворачивает лишь палец/мышь/клавиши, сам по себе он не крутится
   } else { if (K.KeyA || K.ArrowLeft) ix -= 1; if (K.KeyD || K.ArrowRight) ix += 1; }
   ix = clamp(ix, -1, 1); iy = clamp(iy, -1, 1);
-  if (walk.fp) { walk.turnV = lerp(walk.turnV, turn * 2.2, 1 - Math.exp(-10 * dt)); if (Math.abs(walk.turnV) < 1e-3) walk.turnV = 0; walk.yaw += walk.turnV * dt; }
+  if (walk.fp) { walk.turnV = lerp(walk.turnV, turn * 2.4, 1 - Math.exp(-14 * dt)); if (Math.abs(walk.turnV) < 1e-3) walk.turnV = 0; walk.yaw += walk.turnV * dt; } // клавиши: короткий разгон поворота, не зависит от FPS
   const dir = V(0, 0, 0), want = V(0, 0, 0); let manual = false;
   if (ix || iy) {
     manual = true; walk.target = null; targetRing.visible = false;
@@ -2776,7 +2784,8 @@ function updateWalk(dt) {
   }
   // плавный разгон и торможение вместо рывков
   want.multiplyScalar(3.5 * (walk.turbo > 0 ? 1.6 : 1));
-  walk.vel.lerp(want, 1 - Math.exp(-(want.lengthSq() >= walk.vel.lengthSq() ? 9 : 8) * dt));
+  const accel = want.lengthSq() >= walk.vel.lengthSq();
+  walk.vel.lerp(want, 1 - Math.exp(-(walk.fp ? (accel ? 15 : 14) : (accel ? 9 : 8)) * dt)); // глазами — отзывчивее: ~0.15 с до полной скорости
   let moving = false;
   const vlen = walk.vel.length();
   if (vlen < 0.04 && !want.lengthSq()) walk.vel.set(0, 0, 0);
@@ -2807,11 +2816,8 @@ function updateWalk(dt) {
       ballSpin.rotateOnWorldAxis(axis, dist / BALL_R);
       const ang = Math.atan2(moved.x, moved.z);
       if (!(walk.fp && manual)) h.turnTo(ang, dt);
-      if (walk.fp && !manual && walk.target && walk.lookId === null && performance.now() - walk.lookT > 800) { let d = ang - walk.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); walk.yaw += d * Math.min(1, dt * 4.5); }
     }
   } else walk.spd = lerp(walk.spd, 0, 1 - Math.exp(-8 * dt));
-  // на ходу, если давно не смотрели пальцем, взгляд сам потихоньку выравнивается к горизонту (меньше укачивает)
-  if (walk.fp && walk.spd > 1.2 && walk.lookId === null && performance.now() - walk.lookT > 1500) walk.pitch += (0.04 - walk.pitch) * Math.min(1, dt * 0.7);
   if (walk.kx || walk.kz) { // отскок от пылесоса
     const kp = pushOut(V(bp.x + walk.kx * dt, 0, bp.z + walk.kz * dt), BALL_R); bp.x = kp.x; bp.z = kp.z;
     const k = Math.exp(-5 * dt); walk.kx *= k; walk.kz *= k; if (Math.hypot(walk.kx, walk.kz) < 0.25) walk.kx = walk.kz = 0;
@@ -2838,25 +2844,29 @@ function updateWalk(dt) {
   if (walk.fp) {
     // покачивание зависит от реальной скорости и мягко затухает; в прыжке не качаем
     const sk = Math.min(1, walk.spd / 3.5);
-    walk.bobA = lerp(walk.bobA, walk.y > 0 ? 0 : 0.02 * sk, 1 - Math.exp(-6 * dt)); walk.bob += dt * (7 + 5 * sk);
-    // камера мягко догоняет взгляд — без рывков от пальца и поворотов к цели
-    const kc = 1 - Math.exp(-22 * dt); let dy = walk.yaw - walk.camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-    walk.camYaw += dy * kc; walk.camPitch += (walk.pitch - walk.camPitch) * kc;
-    const sy = Math.sin(walk.camYaw), cy = Math.cos(walk.camYaw), cp = Math.cos(walk.camPitch);
+    walk.bobA = lerp(walk.bobA, walk.y > 0 ? 0 : 0.012 * sk, 1 - Math.exp(-6 * dt)); walk.bob += dt * (7 + 5 * sk);
+    // взгляд жёстко привязан к пальцу и к голове хомяка: никакого сглаживания поворота — картинка не «плывёт» и не догоняет палец
+    walk.camYaw = walk.yaw; walk.camPitch = walk.pitch;
+    const sy = Math.sin(walk.yaw), cy = Math.cos(walk.yaw), cp = Math.cos(walk.pitch);
     camera.position.set(bp.x + sy * 0.12, 1.1 + walk.y + Math.sin(walk.bob) * walk.bobA, bp.z + cy * 0.12);
     const fovW = (innerWidth < innerHeight ? 88 : 74) + (walk.turbo > 0 ? 6 : 0); if (Math.abs(camera.fov - fovW) > 0.1) { camera.fov = lerp(camera.fov, fovW, Math.min(1, dt * 3)); camera.updateProjectionMatrix(); }
-    camera.lookAt(camera.position.x + sy * cp, camera.position.y + Math.sin(walk.camPitch), camera.position.z + cy * cp);
+    camera.lookAt(camera.position.x + sy * cp, camera.position.y + Math.sin(walk.pitch), camera.position.z + cy * cp);
     controls.target.set(bp.x, 1.2, bp.z);
-    $('#fpSnout').style.transform = `translate(-50%, ${(Math.sin(walk.bob) * walk.bobA * 220 + 5).toFixed(1)}px)`;
+    const snoutT = `translate(-50%, ${(Math.sin(walk.bob) * walk.bobA * 300 + 5).toFixed(1)}px)`; if (fpSnout._t !== snoutT) { fpSnout.style.transform = snoutT; fpSnout._t = snoutT; }
   } else {
     const want = V(bp.x, 1.2 + walk.y * 0.5, bp.z);
     const delta = want.sub(controls.target).multiplyScalar(Math.min(1, dt * 3));
     controls.target.add(delta); camera.position.add(delta);
   }
-  $('#walkTime').textContent = Math.ceil(walk.time); $('#walkGot').textContent = walk.got;
+  const wt = String(Math.ceil(walk.time)), wg = String(walk.got); // не трогаем DOM каждый кадр без нужды
+  if (walkTimeEl.textContent !== wt) walkTimeEl.textContent = wt; if (walkGotEl.textContent !== wg) walkGotEl.textContent = wg;
 }
+const walkTimeEl = $('#walkTime'), walkGotEl = $('#walkGot');
 $('#walkEnd').onclick = endWalk;
 $('#walkCam').onclick = () => { setFp(!walk.fp); save(); };
+$('#lookSens').addEventListener('click', () => { state.lookSens = ((state.lookSens | 0) + 1) % LOOK_SENS.length; renderLookSens(); save();
+  document.querySelectorAll('#toast .lookSensMsg').forEach(el => el.remove()); toast(`${lookSens().e} Скорость обзора: <b>${lookSens().name}</b>`); // частые нажатия не копят сообщения
+  const m = $('#toast').lastElementChild; if (m) m.classList.add('lookSensMsg'); });
 addEventListener('keydown', e => { walk.keys[e.code] = true; if (walk.on && e.code.startsWith('Arrow')) e.preventDefault(); if (walk.on && e.code === 'KeyV') setFp(!walk.fp);
   if (walk.on && e.code === 'Space') { e.preventDefault(); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); if (!e.repeat) walkJump(); } });
 $('#walkJump').addEventListener('pointerdown', e => { e.preventDefault(); walkJump(); });
@@ -2879,19 +2889,22 @@ addEventListener('blur', () => { walk.keys = {}; walk.joy.x = walk.joy.y = 0; })
   joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
 }
 // осмотреться пальцем/мышью в виде от первого лица
+// поворот применяется прямо в событии, 1:1 к движению пальца, без сглаживания и инерции: кадр, который рисуется следом, уже смотрит куда надо
 {
   let look = null; const el = renderer.domElement;
-  // чувствительность от размера экрана: свайп через весь телефон ≈ 140°
-  const sens = () => 2.4 / Math.max(320, Math.min(innerWidth, innerHeight));
+  const sens = () => lookSens().k / Math.max(320, Math.min(innerWidth, innerHeight));
   el.addEventListener('pointerdown', e => {
-    if (!walk.on || !walk.fp || look) return; // второй палец на экране не перехватывает взгляд
+    if (!walk.on || !walk.fp) return;
+    // второй палец на экране не перехватывает взгляд; но если «смотрящий» палец потерялся (нет pointerup), новый первый палец/мышь берут взгляд себе
+    if (look && !(e.isPrimary || e.pointerType === 'mouse')) return;
     look = { id: e.pointerId, x: e.clientX, y: e.clientY }; walk.lookId = e.pointerId;
     try { el.setPointerCapture(e.pointerId); } catch (err) {}
   });
   el.addEventListener('pointermove', e => {
     if (!look || look.id !== e.pointerId || !walk.on || !walk.fp) return;
-    const k = sens();
-    walk.yaw -= (e.clientX - look.x) * k; walk.pitch = clamp(walk.pitch - (e.clientY - look.y) * k * 0.8, -0.6, 0.75);
+    const k = sens(), dx = e.clientX - look.x, dy = e.clientY - look.y;
+    if (!dx && !dy) return;
+    walk.yaw -= dx * k; walk.pitch = clamp(walk.pitch - dy * k * 0.85, -0.8, 0.8);
     look.x = e.clientX; look.y = e.clientY; look.m = true; walk.h.heading = walk.yaw; walk.lookT = performance.now();
   });
   const stop = e => { if (look && look.id === e.pointerId) { if (look.m) walk.lookT = performance.now(); look = null; walk.lookId = null; } };

@@ -532,6 +532,7 @@ try { baseEnv = scene.environment = new THREE.PMREMGenerator(renderer).fromScene
 
 // постобработка: мягкое свечение ярких вещей (гирлянда, окно, лампа). Отключается сама на слабых устройствах
 // + мягкие тени в углах и щелях (ambient occlusion), «миниатюрная» глубина резкости и цветокоррекция
+// LookShader: тилт-шифт, грейдинг, лёгкая хроматика по краям и дизеринг (без полос на градиентах). В GLSL — только ASCII!
 const LookShader = {
   uniforms: { tDiffuse: { value: null }, res: { value: new THREE.Vector2(1, 1) }, focusY: { value: 0.5 }, band: { value: 0.2 }, blur: { value: 0 }, sat: { value: 1.06 }, contrast: { value: 1.04 }, tint: { value: new THREE.Vector3(1, 1, 1) } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -540,6 +541,8 @@ const LookShader = {
     void main() {
       float r = blur * res.y * smoothstep(band, band + 0.32, abs(vUv.y - focusY));
       vec3 c = texture2D(tDiffuse, vUv).rgb;
+      vec2 dc = vUv - 0.5; float e2 = dot(dc, dc);
+      if (e2 > 0.06) { vec2 ca = dc * (e2 - 0.06) * 0.012; c.r = texture2D(tDiffuse, vUv + ca).r; c.b = texture2D(tDiffuse, vUv - ca).b; }
       if (r > 0.6) {
         vec3 acc = c; float w = 1.0;
         for (int i = 0; i < 16; i++) {
@@ -551,6 +554,7 @@ const LookShader = {
       c = (c - 0.5) * contrast + 0.5;
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       c = mix(vec3(l), c, sat) * tint;
+      c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * (1.6 / 255.0);
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
     }`,
 };
@@ -647,12 +651,29 @@ function makeBeddingTex(b) { return canvasTex(256, 256, (x, w, h) => {
   }
 }, [4, 2.5]); }
 const beddingTex = makeBeddingTex(BEDS.wood);
-const wallTex = canvasTex(256, 256, (x, w, h) => {
-  x.fillStyle = '#f6e7d4'; x.fillRect(0, 0, w, h);
-  for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#f2dfc8' : '#f6e7d4'; x.fillRect(i * 32, 0, 32, h); }
-  x.fillStyle = 'rgba(255,170,120,.35)';
-  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { x.beginPath(); x.arc(i * 32 + 16, j * 32 + (i % 2 ? 16 : 0), 3, 0, 7); x.fill(); }
-}, [6, 3]);
+let wallBump;
+const wallTex = (() => { // обои: полоски + цветочные веточки, бумажная фактура и тиснение
+  const S = 512, c = document.createElement('canvas'), bc = document.createElement('canvas'); c.width = c.height = bc.width = bc.height = S;
+  const x = c.getContext('2d'), b = bc.getContext('2d');
+  x.fillStyle = '#f6e7d4'; x.fillRect(0, 0, S, S); b.fillStyle = '#808080'; b.fillRect(0, 0, S, S);
+  for (let i = 0; i < 8; i++) if (i % 2) { x.fillStyle = '#f2dfc8'; x.fillRect(i * 64, 0, 64, S); b.fillStyle = '#868686'; b.fillRect(i * 64, 0, 64, S); }
+  b.fillStyle = '#9a9a9a'; for (let i = 0; i < 8; i++) { b.fillRect(i * 64, 0, 2, S); } x.fillStyle = 'rgba(214,180,140,.35)'; for (let i = 0; i < 8; i++) x.fillRect(i * 64, 0, 1.5, S);
+  const sprig = (cx, cy, rot) => {
+    for (const [ctx, leaf, pet, mid] of [[x, 'rgba(150,180,120,.55)', 'rgba(255,160,120,.6)', 'rgba(255,215,140,.8)'], [b, '#a8a8a8', '#b4b4b4', '#c0c0c0']]) {
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot);
+      ctx.strokeStyle = leaf; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(0, 10); ctx.quadraticCurveTo(-2, 2, 0, -4); ctx.stroke();
+      ctx.fillStyle = leaf; for (const sd of [-1, 1]) { ctx.beginPath(); ctx.ellipse(sd * 4, 5, 4, 1.8, sd * 0.6, 0, 7); ctx.fill(); }
+      ctx.fillStyle = pet; for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283; ctx.beginPath(); ctx.arc(Math.cos(a) * 3.2, -6 + Math.sin(a) * 3.2, 2.4, 0, 7); ctx.fill(); }
+      ctx.fillStyle = mid; ctx.beginPath(); ctx.arc(0, -6, 1.6, 0, 7); ctx.fill(); ctx.restore();
+    }
+  };
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) sprig(i * 64 + 32, j * 64 + (i % 2 ? 32 : 0) + 8, (i * 7 + j * 3) % 5 * 0.25 - 0.5);
+  const id = x.getImageData(0, 0, S, S), d = id.data; // бумажные волокна
+  for (let k = 0; k < d.length; k += 4) { const n = (Math.random() - 0.5) * 7; d[k] += n; d[k + 1] += n; d[k + 2] += n; }
+  x.putImageData(id, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1.5); t.anisotropy = 4;
+  wallBump = grayTex(bc, [3, 1.5]); return t;
+})();
 let rugBump;
 const rugTex = (() => {
   const S = 512, c = document.createElement('canvas'), bc = document.createElement('canvas'); c.width = c.height = bc.width = bc.height = S;
@@ -677,8 +698,8 @@ const sandTex = canvasTex(128, 128, (x, w, h) => {
 const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...o });
 const VELVET = (color, sheenColor, o = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: 1, bumpMap: fabricBump, bumpScale: 1.6, sheen: 1, sheenRoughness: 0.45, sheenColor, ...o }); // ткань с бархатным отливом
 const metalMat = M(0xf2f5f8, { metalness: 0.7, roughness: 0.24 }); // хром: отражает комнату
-const trayMat = new THREE.MeshPhysicalMaterial({ color: 0x7fd1c1, roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.14 }); // глянцевый пластик
-const rimMat = new THREE.MeshPhysicalMaterial({ color: 0x5fb3a3, roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.14 });
+const trayMat = new THREE.MeshPhysicalMaterial({ color: 0x7fd1c1, roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.24 }); // глянцевый пластик
+const rimMat = new THREE.MeshPhysicalMaterial({ color: 0x5fb3a3, roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.24 });
 const glossCache = new Map();
 function glossy(m) { // пластик и краска на игрушках — с лаковым бликом
   if (!m || !m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.transparent || m.metalness > 0.4 || m.roughness > 0.7 || m.alphaMap) return m;
@@ -690,8 +711,8 @@ const woodMat = M(0xc89b6d);
 
 // ============ room ============
 const room = new THREE.Group(); scene.add(room);
-const rugM = new THREE.MeshLambertMaterial({ map: rugTex, emissive: 0xffffff, emissiveMap: rugTex, emissiveIntensity: 0.3, bumpMap: rugBump, bumpScale: 1.4 });
-const wallM = new THREE.MeshLambertMaterial({ map: wallTex, emissive: 0xffffff, emissiveMap: wallTex, emissiveIntensity: 0.3 }); // матовые поверхности — дешёвый материал (важно для телефонов)
+const rugM = new THREE.MeshPhysicalMaterial({ map: rugTex, roughness: 0.96, emissive: 0xffffff, emissiveMap: rugTex, emissiveIntensity: 0.3, bumpMap: rugBump, bumpScale: 1.4, sheen: 0.7, sheenRoughness: 0.45, sheenColor: 0x9cc9bc }); // ворсистая ткань: мягкий отлив по краям
+const wallM = new THREE.MeshLambertMaterial({ map: wallTex, emissive: 0xffffff, emissiveMap: wallTex, emissiveIntensity: 0.3, bumpMap: wallBump, bumpScale: 0.6 }); // матовые поверхности — дешёвый материал (важно для телефонов)
 {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(44, 32), new THREE.MeshPhysicalMaterial({ map: woodTex, roughness: 0.62, roughnessMap: woodRough, bumpMap: woodBump, bumpScale: 1.1, clearcoat: 0.5, clearcoatRoughness: 0.2 }));
   floor.rotation.x = -Math.PI / 2; floor.position.z = 2; floor.receiveShadow = true; room.add(floor);
@@ -820,6 +841,8 @@ function drawWindow(h, t) {
 {
   const win = new THREE.Group(); win.position.set(7, 8, -9.93); room.add(win);
   const sky = new THREE.Mesh(new THREE.PlaneGeometry(6, 4.2), winMat); win.add(sky);
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(6, 4.2), new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.06, metalness: 0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, envMapIntensity: 1.6 }));
+  glass.position.z = 0.03; win.add(glass); // стекло: только блики и отражение комнаты поверх пейзажа
   const fm = M(0xffffff, { roughness: 0.5 });
   [[0, 2.2, 6.6, 0.3], [0, -2.2, 6.6, 0.3], [-3.15, 0, 0.3, 4.6], [3.15, 0, 0.3, 4.6], [0, 0, 0.18, 4.2], [0, 0, 6, 0.18]].forEach(([x, y, w, h]) => {
     const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.2), fm); b.position.set(x, y, 0.05); win.add(b);
@@ -1141,20 +1164,20 @@ const SECRETS = [
 const cage = new THREE.Group(); scene.add(cage);
 {
   const W = CAGE.w, D = CAGE.d;
-  const bottom = new THREE.Mesh(new THREE.BoxGeometry(W + 0.2, 0.12, D + 0.2), trayMat); bottom.position.y = 0.06; bottom.receiveShadow = true; bottom.castShadow = true; cage.add(bottom);
+  const bottom = new THREE.Mesh(new RoundedBoxGeometry(W + 0.2, 0.12, D + 0.2, 2, 0.05), trayMat); bottom.position.y = 0.06; bottom.receiveShadow = true; bottom.castShadow = true; cage.add(bottom);
   const wallH = CAGE.base;
   [[0, D / 2 + 0.05, W + 0.2, 0.1], [0, -D / 2 - 0.05, W + 0.2, 0.1]].forEach(([x, z, w, d]) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, wallH, d), trayMat); m.position.set(x, wallH / 2, z); m.castShadow = true; m.receiveShadow = true; cage.add(m);
+    const m = new THREE.Mesh(new RoundedBoxGeometry(w, wallH, d + 0.02, 3, 0.05), trayMat); m.position.set(x, wallH / 2, z); m.castShadow = true; m.receiveShadow = true; cage.add(m);
   });
   [[W / 2 + 0.05, 0], [-W / 2 - 0.05, 0]].forEach(([x, z]) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, wallH, D + 0.2), trayMat); m.position.set(x, wallH / 2, z); m.castShadow = true; m.receiveShadow = true; cage.add(m);
+    const m = new THREE.Mesh(new RoundedBoxGeometry(0.12, wallH, D + 0.2, 3, 0.05), trayMat); m.position.set(x, wallH / 2, z); m.castShadow = true; m.receiveShadow = true; cage.add(m);
   });
   const bed = new THREE.Mesh(new THREE.BoxGeometry(W, 0.1, D), new THREE.MeshStandardMaterial({ map: beddingTex, roughness: 1 }));
   bed.position.y = FLOOR_Y - 0.05; bed.receiveShadow = true; cage.add(bed); cage.userData.bed = bed;
 
   // прутья
   const barH = CAGE.h - CAGE.base;
-  const barGeo = new THREE.CylinderGeometry(0.03, 0.03, barH, 6);
+  const barGeo = new THREE.CylinderGeometry(0.03, 0.03, barH, 10);
   const pos = [];
   const step = 0.4;
   for (let x = -W / 2; x <= W / 2 + 1e-6; x += step) { pos.push([x, D / 2]); pos.push([x, -D / 2]); }
@@ -1167,8 +1190,8 @@ const cage = new THREE.Group(); scene.add(cage);
   const roofPos = [];
   for (let z = -D / 2; z <= D / 2 + 1e-6; z += step) roofPos.push(['x', z]);
   for (let x = -W / 2; x <= W / 2 + 1e-6; x += step * 2) roofPos.push(['z', x]);
-  const rodX = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.03, 0.03, W, 6), metalMat, roofPos.filter(p => p[0] === 'x').length);
-  const rodZ = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.03, 0.03, D, 6), metalMat, roofPos.filter(p => p[0] === 'z').length);
+  const rodX = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.03, 0.03, W, 8), metalMat, roofPos.filter(p => p[0] === 'x').length);
+  const rodZ = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.03, 0.03, D, 8), metalMat, roofPos.filter(p => p[0] === 'z').length);
   let ix = 0, iz = 0; const q = new THREE.Quaternion(); const s = V(1, 1, 1);
   roofPos.forEach(([ax, v]) => {
     if (ax === 'x') { q.setFromAxisAngle(V(0, 0, 1), Math.PI / 2); m4.compose(V(0, CAGE.h, v), q, s); rodX.setMatrixAt(ix++, m4); }
@@ -1178,11 +1201,11 @@ const cage = new THREE.Group(); scene.add(cage);
   // обод
   const rimM = rimMat;
   [CAGE.base, CAGE.h].forEach(y => {
-    [[0, D / 2, W + 0.12, 0.08], [0, -D / 2, W + 0.12, 0.08]].forEach(([x, z, w, d]) => { const r = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, d), rimM); r.position.set(x, y, z); cage.add(r); });
-    [[W / 2, 0], [-W / 2, 0]].forEach(([x, z]) => { const r = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, D + 0.12), rimM); r.position.set(x, y, z); cage.add(r); });
+    [[0, D / 2, W + 0.12, 0.08], [0, -D / 2, W + 0.12, 0.08]].forEach(([x, z, w, d]) => { const r = new THREE.Mesh(new RoundedBoxGeometry(w, 0.1, d, 2, 0.035), rimM); r.position.set(x, y, z); cage.add(r); });
+    [[W / 2, 0], [-W / 2, 0]].forEach(([x, z]) => { const r = new THREE.Mesh(new RoundedBoxGeometry(0.08, 0.1, D + 0.12, 2, 0.035), rimM); r.position.set(x, y, z); cage.add(r); });
   });
   // ручка
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.06, 8, 24, Math.PI), rimM); handle.position.set(0, CAGE.h, 0); cage.add(handle);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.06, 12, 40, Math.PI), rimM); handle.position.set(0, CAGE.h, 0); cage.add(handle);
 }
 
 // объёмные хлопья подстилки
@@ -3112,7 +3135,7 @@ function renderShop() {
 const bgDay = new THREE.Color(0xf3e6d3), bgNight = new THREE.Color(0x241f38);
 const sunWarm = new THREE.Color(0xff9a52), sunDay = new THREE.Color(0xfff1d6);
 const hemiDay = new THREE.Color(0xfff6e8), hemiNight = new THREE.Color(0x7f8fd0);
-let winT = 9, dayLight = 1;
+let winT = 9, winH = -9, dayLight = 1;
 function updateLighting(dt = 0) {
   const h = state.minutes / 60, t = performance.now() / 1000;
   let dl; // 0 ночь — 1 день
@@ -3126,7 +3149,7 @@ function updateLighting(dt = 0) {
   scene.environmentIntensity = 0.1 + dl * 0.24;
   fill.intensity = 0.12 + dl * 0.38; moon.intensity = (1 - dl) * 0.7; winMat.color.setScalar(1 + dl * 0.25);
   if (bloom) { bloom.strength = 0.1 + (1 - dl) * 0.42; bloom.threshold = 1.0 + dl * 0.35; } // днём — только лёгкий блик, ночью — уютное свечение
-  wallM.emissiveIntensity = rugM.emissiveIntensity = panelM.emissiveIntensity = 0.07 + dl * 0.17; ceilM.emissiveIntensity = 0.04 + dl * 0.26;
+  wallM.emissiveIntensity = panelM.emissiveIntensity = 0.07 + dl * 0.17; rugM.emissiveIntensity = 0.04 + dl * 0.08; ceilM.emissiveIntensity = 0.04 + dl * 0.26;
   screenM.color.setHex(0x9fd8ff).multiplyScalar(0.55 + (1 - dl) * 1.1); ceilGlowM.emissiveIntensity = 0.15 + (1 - dl) * 0.5; // замена отражённого света для дешёвых материалов
   lamp.intensity = (1 - dl) * 55;
   room.userData.shade.material.emissiveIntensity = (1 - dl) * 2.6;
@@ -3137,7 +3160,7 @@ function updateLighting(dt = 0) {
   hourHand.rotation.z = -(h % 12) / 12 * Math.PI * 2; minHand.rotation.z = -(state.minutes % 60) / 60 * Math.PI * 2;
   updateFairy(t, 1 - dl);
   if (dl > 0.02 && dust.visible) updateDust(dt, t);
-  winT += dt; if (winT > 0.5) { winT = 0; drawWindow(h, t); }
+  winT += dt; if (winT > 0.5 || Math.abs(h - winH) > 0.2) { winT = 0; winH = h; drawWindow(h, t); }
 }
 const warned = {};
 function checkWarnings() {

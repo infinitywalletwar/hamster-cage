@@ -3787,7 +3787,7 @@ const G3 = {
     m.shells.forEach(s => { s.visible = lv === 0 || (lv === 1 && s.userData.fur % 2 === 1 && !s.userData.cheek); });
     Object.assign(h, { d, m, root: m.root, pos: V(0, 0, 0), heading: 0, phase: Math.random() * 10, anim: 'idle', outside: false, blink: 0, g3fur: lv });
     if (o.acc !== undefined ? o.acc : d.acc) h.setAcc(o.acc !== undefined ? o.acc : d.acc);
-    if (o.lite) { G3.lite(h); m.root.traverse(q => { if (q.isMesh && q !== m.body && q !== m.head.children[0]) q.castShadow = false; }); }
+    if (o.lite) G3.lite(h);
     (o.parent || view.scene).add(m.root); view.hams.push(h); return h;
   },
   // упрощённый вид хомяка: прячет шерсть-оболочки, пальчики, усы, ротик, веки и блики в глазах — издали их не видно. G3.lite(h, false) возвращает полный вид (например, для крупного плана на пьедестале)
@@ -3795,9 +3795,11 @@ const G3 = {
     const m = h.m, lv = h.g3fur ?? 1;
     [m.whisk, ...m.head.children.filter(q => q.isLineSegments), ...[m.eyeL, m.eyeR].flatMap(e => e.children.slice(1)), ...m.arms.flatMap(a => a.children)].forEach(q => { q.visible = !on; });
     m.shells.forEach(s => { s.visible = !on && (lv === 0 || (lv === 1 && s.userData.fur % 2 === 1 && !s.userData.cheek)); });
+    m.root.traverse(q => { if (!q.isMesh || q === m.body || q === m.head.children[0]) return; if (q.userData.g3cast === undefined) q.userData.g3cast = q.castShadow; q.castShadow = !on && q.userData.g3cast; }); // тень в упрощённом виде дают только тело и голова; G3.lite(h, false) возвращает и её
   },
   dispose(scene) {
     const keep = new Set([sphereGeo, smallSphere, bodyGeo, headGeo, earGeo, lidGeo, pinkMat, whiteMat, blackMat, earInMat, lidMat, hitMat, partGeo, starGeo, starOn, starOff, ...Object.values(shellMatCache)]);
+    Object.values(plushG).forEach(g => g.traverse(o => { if (o.isMesh) { keep.add(o.geometry); [].concat(o.material).forEach(m => keep.add(m)); } })); // игрушки на диване делят геометрию и материалы с «Хваталкой»: освободишь их — и первый кадр комнаты после игры заново грузит вершины и собирает шейдеры
     scene.traverse(o => {
       if (o.geometry && !keep.has(o.geometry)) o.geometry.dispose();
       if (o.material) [].concat(o.material).forEach(m => { if (keep.has(m)) return; for (const k in m) { const t = m[k]; if (t && t.isTexture && t.userData.own) t.dispose(); } m.dispose(); });
@@ -3885,9 +3887,13 @@ class GameView {
     else renderer.render(this.scene, cam);
     if (sx || sy) { cam.translateX(-sx); cam.translateY(-sy); }
   }
-  close() { try { if (this.G.close) this.G.close(); } catch (e) { console.error(e); } G3.dispose(this.scene); g3Tex.forEach(t => t.dispose()); g3Tex.clear(); if (fx) { fx.passes[0].scene = scene; fx.passes[0].camera = camera; } }
+  close() { g3Pin(); try { if (this.G.close) this.G.close(); } catch (e) { console.error(e); } G3.dispose(this.scene); g3Tex.forEach(t => t.dispose()); g3Tex.clear(); if (fx) { fx.passes[0].scene = scene; fx.passes[0].camera = camera; } }
 }
 const g3m = new THREE.Matrix4(), g3q = new THREE.Quaternion(), g3e = new THREE.Euler(), g3v = new THREE.Vector3();
+// Собранные шейдерные программы переживают закрытие игры: three удаляет программу, когда освобождён последний её материал, и каждое следующее открытие собирало те же 13–17 программ заново
+// (первый кадр повторного открытия — около 100 мс вместо 5 на настольной видеокарте). Лишняя ссылка на программу держит её в кэше; число программ ограничено числом разных видов материалов в играх.
+// Программы ShaderMaterial не держим: после освобождения материала three выдаёт его коду новый номер, старая программа уже не подойдёт и копилась бы с каждым открытием.
+const g3Pin = () => { for (const p of renderer.info.programs || []) if (!p.g3pin && p.type !== 'ShaderMaterial' && p.type !== 'RawShaderMaterial') { p.g3pin = true; p.usedTimes++; } };
 function openArcade(id) {
   const a = ARCADE.find(q => q.id === id), G = ARCADE_GAMES[id]; if (!a || !G || arcade.open) return;
   if (document.pointerLockElement) document.exitPointerLock();
@@ -3895,7 +3901,7 @@ function openArcade(id) {
   walk.joy.x = walk.joy.y = 0; walk.keys = {}; walk.target = null; walk.flick = 0; camera.clearViewOffset();
   document.body.classList.add('gaming'); $('#arcade').classList.add('show'); sfx('pop');
   state.totals.arcade = (state.totals.arcade || 0) + 1;
-  try { const v = new GameView(a, $('#arcadeStage'), arcadeApi(id)); G.open(v, v.api); arcade.view = v; v.resize(); v.intro(); } catch (e) { console.error(e); closeArcade(); toast('Автомат сломался 😿'); }
+  try { const v = new GameView(a, $('#arcadeStage'), arcadeApi(id)); arcade.view = v; G.open(v, v.api); v.resize(); v.intro(); } catch (e) { console.error(e); closeArcade(); toast('Автомат сломался 😿'); }
 }
 function closeArcade() {
   if (!arcade.open) return; const v = arcade.view; arcade.view = null; arcade.open = null;

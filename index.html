@@ -975,6 +975,165 @@ if (QS.get('fx') !== '0') {
 function setPR(v) { renderer.setPixelRatio(v); if (fx) { fx.setPixelRatio(v); fx.setSize(innerWidth, innerHeight); } }
 // эффекты выключены (уровень 2 и проще) — их буферы только занимают память видеокарты: отдаём её; при включении эффектов буферы создадутся заново сами, как после поворота экрана
 function freeFx() { if (!fx) return; for (const t of [fx.renderTarget1, fx.renderTarget2, fx.passes[0].rt, bloom.renderTargetBright, ...bloom.renderTargetsHorizontal, ...bloom.renderTargetsVertical, ...(gtao ? [gtao.gtaoRenderTarget, gtao.pdRenderTarget, gtao.normalRenderTarget] : [])]) t.dispose(); }
+// ============ пакеты: тени и нормали пачками ============
+// Скрипт кадра комнаты почти весь уходит на «подачу» предметов видеокарте: каждый предмет — отдельный вызов отрисовки, и так в трёх проходах
+// (сама сцена, карта теней, нормали для затенения углов). В двух служебных проходах цвет не нужен — только форма, поэтому там предметы рисуются пачками:
+//  • стоящее на месте (мебель, клетка, игрушки) сливается в одну сетку; предмет сдвинулся, спрятался или сменил материал — в том же кадре он выходит из сетки и рисуется, как раньше;
+//  • подвижное из одной и той же заготовки (шарики лапок, щёк и глаз у хомяков) рисуется одним вызовом «с копиями»: матрицы копий каждый кадр берутся у самих предметов.
+// Сами предметы не меняются: на время прохода у них снимается слой камеры (three их пропускает, а вложенные в них обходит как обычно), после прохода слой возвращается.
+// Адрес с ?batch=0 — рисовать по-старому; ?batch=s — пачками только тени, ?batch=a — только нормали.
+const BT = { on: QS.get('batch') !== '0' && QS.get('sm') !== 'vsm', sOn: QS.get('batch') !== 'a', aOn: QS.get('batch') !== 's', ver: 1, seen: 0, tick: 0, tracked: -1, nodes: [], par: [], kind: [], mat: [], leaf: [], ent: [], tr: new Uint8Array(256), ev: new Uint8Array(256), evA: new Uint8Array(256), trans: [], ims: [], ents: [], map: new Map(), sG: new Map(), aG: new Map(), sM: [], aC: new Map(), sDirty: false, aDirty: false, sWant: false, aWant: false, sAt: -99, aAt: -99, hid: [], hidV: [], hidR: [], fresh: [], sRoot: new THREE.Group(), aRoot: new THREE.Group(), n: { scans: 0, merges: 0 } };
+if (BT.on) {
+  const add0 = THREE.Object3D.prototype.add, rem0 = THREE.Object3D.prototype.remove;
+  // предмет добавили или убрали — перед ближайшим кадром комнаты сцена переписывается заново. Исключение — искры и блёстки (прозрачный одиночный меш без тени, прямо в сцене):
+  // в пачки они не попадают никогда, поэтому просто дописываются в конец списка и вычёркиваются из него — без переписи всей сцены на каждую искру
+  const spark = o => o.isMesh === true && o.children.length === 0 && !o.castShadow && !o.isInstancedMesh && o.parent === null && !!o.material && o.material.transparent === true;
+  THREE.Object3D.prototype.add = function (o) {
+    if (this === scene && arguments.length === 1 && BT.seen === BT.ver && spark(o)) { const n = BT.nodes.length; if (BT.tr.length <= n) { const t = new Uint8Array(n + 256); t.set(BT.tr); BT.tr = t; BT.ev = new Uint8Array(n + 256); BT.evA = new Uint8Array(n + 256); } BT.nodes.push(o); BT.par.push(0); BT.kind.push(1); BT.mat.push(o.material); BT.leaf.push(o.layers); BT.ent.push(null); BT.tr[n] = 1; return add0.call(this, o); }
+    BT.ver++; return add0.apply(this, arguments);
+  };
+  THREE.Object3D.prototype.remove = function (o) {
+    if (this === scene && arguments.length === 1 && BT.seen === BT.ver) { const N = BT.nodes, i = N.lastIndexOf(o); if (i > 0 && BT.ent[i] === null && BT.par[i] === 0 && o.parent === scene && o.children.length === 0 && !o.isInstancedMesh) { const P = BT.par; N.splice(i, 1); P.splice(i, 1); BT.kind.splice(i, 1); BT.mat.splice(i, 1); BT.leaf.splice(i, 1); BT.ent.splice(i, 1); BT.tr.copyWithin(i, i + 1, N.length + 1); for (let j = i; j < P.length; j++) if (P[j] > i) P[j]--; return rem0.call(this, o); } }
+    BT.ver++; return rem0.apply(this, arguments);
+  };
+  const sideOf = m => m.shadowSide !== null ? m.shadowSide : m.side === THREE.FrontSide ? THREE.BackSide : m.side === THREE.BackSide ? THREE.FrontSide : THREE.DoubleSide; // какой стороной three рисует предмет в карту теней
+  const noAO = (o, m) => o.isPoints || o.isLine || o.isSprite || !!(m && (m.transparent || m.alphaTest > 0)) ? 1 : 0; // прозрачное (стекло шара, сетка, свечения, шерсть), линии и точки в проходе нормалей не рисуются — иначе давали бы тень в углах
+  const sigOf = m => (m.visible ? 1 : 0) | (m.transparent ? 2 : 0) | (m.alphaTest > 0 ? 4 : 0) | (m.map ? 8 : 0) | (m.alphaMap ? 16 : 0) | (m.displacementMap ? 32 : 0) | (m.wireframe ? 64 : 0) | (m.alphaToCoverage ? 128 : 0) | (m.transmission > 0 ? 256 : 0) | (sideOf(m) << 9);
+  const needOf = e => e.mov ? 1800 : BT.tick < 90 ? 2 : 30 << Math.min(e.flips, 5); // сколько кадров предмет должен простоять, чтобы попасть в общую сетку: полсекунды (сразу после запуска — два кадра); кого прятали и показывали (стены при повороте камеры) — каждый раз вдвое дольше, до 16 с; кто хоть раз двигался (хомяк, игрушка) — полминуты
+  const det3 = a => a[0] * (a[5] * a[10] - a[6] * a[9]) - a[4] * (a[1] * a[10] - a[2] * a[9]) + a[8] * (a[1] * a[6] - a[2] * a[5]); // меньше нуля — предмет «отзеркален», его грани идут в обратном порядке
+  const proxy = (o, root) => { o.frustumCulled = false; o.matrixAutoUpdate = false; o.raycast = () => {}; add0.call(root, o); return o; };
+  const sides = [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide], sMat = sides.map(s => new THREE.MeshBasicMaterial({ shadowSide: s })), sMatI = sides.map(s => new THREE.MeshBasicMaterial({ shadowSide: s })), aMat = new THREE.MeshBasicMaterial(), aMatI = new THREE.MeshBasicMaterial(), depthI = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); // depthI — свой материал глубины для «копий»: общий материал three иначе каждый кадр по нескольку раз заново подбирал бы шейдер (то с копиями, то без)
+  BT.sM = sMat.map(m => { const q = proxy(new THREE.Mesh(new THREE.BufferGeometry(), m), BT.sRoot); q.castShadow = true; q.visible = false; return q; });
+  BT.sRoot.visible = BT.aRoot.visible = false; add0.call(scene, BT.sRoot); add0.call(scene, BT.aRoot);
+  const group = (G, key, g, mat, root) => { let q = G.get(key); if (!q) G.set(key, q = { g, mat, root, im: null, cap: 0, want: 0, n: 0 }); q.want++; return q; };
+  const drop = q => { if (q.im) { rem0.call(q.root, q.im); q.im.dispose(); q.im = null; } };
+  // перепись сцены: все узлы в порядке «родитель раньше детей»; обычные меши с одним материалом — кандидаты в пачки
+  const scan = () => {
+    BT.seen = BT.ver; BT.n.scans++;
+    const N = BT.nodes, P = BT.par, K = BT.kind, MT = BT.mat, LF = BT.leaf, EN = BT.ent, E = BT.ents, IM = BT.ims, old = BT.map, map = BT.map = new Map(), uses = new Map(); N.length = P.length = K.length = MT.length = LF.length = EN.length = E.length = IM.length = 0;
+    const walk = (o, pi) => {
+      if (o === BT.sRoot || o === BT.aRoot) return;
+      const i = N.length, g = o.geometry, m = o.material, m1 = m === undefined ? null : (Array.isArray(m) ? m[0] : m) || null; let e = null;
+      if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !o.isBatchedMesh && (o.layers.mask & 1) && g && m1 && !Array.isArray(m) && (o.castShadow || !(m1.transparent || m1.alphaTest > 0)) && g.attributes.position && !g.attributes.position.isInterleavedBufferAttribute && !g.morphAttributes.position && g.drawRange.start === 0 && g.drawRange.count === Infinity) {
+        e = old.get(o); if (!e || e.g !== g || e.m !== m) e = { o, g, m, el: o.matrixWorld.elements, ly: o.layers, mw: Float64Array.from(o.matrixWorld.elements), still: 0, flips: 0, mov: false, state: 0, bad: false, cs: false, sIn: false, aIn: false, ac: null, bp: null, bn: null, neg: false, cx: 0, cz: 0, rad: 0, sig: 0, pv: -1, side: 0, sEl: false, aEl: false, sg: null, ag: null };
+        map.set(o, e); E.push(e); uses.set(g, (uses.get(g) || 0) + 1);
+      }
+      N.push(o); P.push(pi); MT.push(m); EN.push(e); LF.push(o.children.length ? null : o.layers); K.push(m === undefined ? 0 : 1); if (o.isInstancedMesh) IM.push(o);
+      const c = o.children; for (let k = 0; k < c.length; k++) walk(c[k], i);
+    };
+    walk(scene, -1);
+    for (const e of old.values()) if (map.get(e.o) !== e) { if (e.sIn) BT.sDirty = true; if (e.aIn) { BT.aDirty = true; e.ac.dirty = true; } } // предмет ушёл из сцены — общую сетку надо собрать без него
+    if (BT.ev.length < N.length) { BT.ev = new Uint8Array(N.length + 256); BT.evA = new Uint8Array(N.length + 256); BT.tr = new Uint8Array(N.length + 256); }
+    for (let i = 0; i < N.length; i++) BT.tr[i] = K[i] ? noAO(N[i], Array.isArray(MT[i]) ? MT[i][0] : MT[i]) : 0;
+    for (const q of BT.sG.values()) q.want = 0;
+    for (const q of BT.aG.values()) q.want = 0;
+    for (const e of E) {
+      const m = e.m, g = e.g, many = uses.get(g) > 1, pv = g.attributes.position.version; if (pv !== e.pv) { e.pv = pv; e.bp = e.bn = null; }
+      e.bad = false; e.cs = e.o.castShadow; e.sig = sigOf(m); e.side = sideOf(m);
+      e.sEl = m.visible && !e.o.customDepthMaterial && !(m.alphaTest > 0 && (m.map || m.alphaMap)) && !m.displacementMap && !m.alphaToCoverage && !m.wireframe && !(m.clippingPlanes && m.clippingPlanes.length); // тень такого предмета — просто его форма
+      e.aEl = m.visible && !m.transparent && !(m.alphaTest > 0) && !(m.transmission > 0) && !!g.attributes.normal && !g.attributes.normal.isInterleavedBufferAttribute;
+      e.sg = many && e.sEl ? group(BT.sG, g.id + '/' + e.side, g, sMatI[e.side], BT.sRoot) : null; e.ag = many && e.aEl ? group(BT.aG, g.id, g, aMatI, BT.aRoot) : null;
+    }
+    for (const G of [BT.sG, BT.aG]) for (const [k, q] of G) if (!q.want) { drop(q); G.delete(k); }
+  };
+  // раз в кадр, одним проходом по списку: кто виден (с учётом родителей), кто сдвинулся, кто стоит достаточно долго
+  const track = () => {
+    if (BT.seen !== BT.ver) scan();
+    BT.tracked = BT.tick;
+    const N = BT.nodes, P = BT.par, K = BT.kind, MT = BT.mat, EN = BT.ent, TR = BT.tr, ev = BT.ev, evA = BT.evA, T = BT.trans, sl = BT.tick & 15; let sWant = false, aWant = false; T.length = 0;
+    for (let i = 0, n = N.length; i < n; i++) {
+      const o = N[i], p = P[i], v = o.visible && (p < 0 || ev[p] === 1) ? 1 : 0; let a = v === 1 && (p < 0 || evA[p] === 1) ? 1 : 0; // a — видимость в проходе нормалей: прозрачное и всё, что в него вложено, там не рисуется (как и раньше)
+      ev[i] = v;
+      if (K[i] !== 0) {
+        const e = EN[i];
+        if ((i & 15) === sl) { // редкие перемены (материал, его прозрачность, форма, флаг тени) сверяем по очереди: каждый предмет раз в 16 кадров, то есть не позже чем через четверть секунды
+          const m = o.material; if (m !== MT[i]) { BT.ver++; if (e) e.bad = true; } TR[i] = noAO(o, Array.isArray(m) ? m[0] : m);
+          if (e !== null) { if (o.geometry !== e.g || e.g.attributes.position.version !== e.pv || sigOf(e.m) !== e.sig) { BT.ver++; e.bad = true; } e.cs = o.castShadow; }
+        }
+        if (a === 1 && TR[i] === 1) { a = 0; T.push(i); }
+        if (e !== null) {
+          const st = e.bad ? 0 : (v === 1 && e.sEl && e.cs ? 1 : 0) | (a === 1 && e.aEl ? 2 : 0), A = e.el, b = e.mw;
+          const same = A[12] === b[12] && A[13] === b[13] && A[14] === b[14] && A[0] === b[0] && A[5] === b[5] && A[10] === b[10] && A[1] === b[1] && A[2] === b[2] && A[4] === b[4] && A[6] === b[6] && A[8] === b[8] && A[9] === b[9];
+          if (same && st === e.state) e.still++;
+          else {
+            let out = false;
+            if (!same) { for (let j = 0; j < 16; j++) b[j] = A[j]; e.bp = e.bn = null; e.mov = true; }
+            if (e.sIn && (!same || !(st & 1))) { e.sIn = false; BT.sDirty = true; out = true; }
+            if (e.aIn && (!same || !(st & 2))) { e.aIn = false; BT.aDirty = true; e.ac.dirty = true; out = true; }
+            if (out) e.flips++;
+            e.still = 0; e.state = st;
+          }
+          if (st !== 0 && e.still >= needOf(e)) { if ((st & 1) && !e.sIn) sWant = true; if ((st & 2) && !e.aIn) aWant = true; }
+        }
+      }
+      evA[i] = a;
+    }
+    BT.sWant = sWant; BT.aWant = aWant;
+  };
+  // общая сетка стоящих предметов: вершины заранее переведены в координаты комнаты (для прохода нормалей — вместе с нормалями)
+  const m3 = new THREE.Matrix3(), m4 = new THREE.Matrix4(), sph = new THREE.Sphere(), frus = new THREE.Frustum();
+  const bake = (e, withN) => {
+    const g = e.g, p = g.attributes.position, w = e.el, n = p.count;
+    if (!e.bp) { const out = e.bp = new Float32Array(n * 3); for (let i = 0, j = 0; i < n; i++, j += 3) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); out[j] = w[0] * x + w[4] * y + w[8] * z + w[12]; out[j + 1] = w[1] * x + w[5] * y + w[9] * z + w[13]; out[j + 2] = w[2] * x + w[6] * y + w[10] * z + w[14]; } e.neg = det3(w) < 0; if (!g.boundingSphere) g.computeBoundingSphere(); const c = sph.copy(g.boundingSphere).applyMatrix4(e.o.matrixWorld); e.cx = c.center.x; e.cz = c.center.z; e.rad = c.radius; }
+    if (withN && !e.bn) { const q = g.attributes.normal, c = m3.getNormalMatrix(e.o.matrixWorld).elements, out = e.bn = new Float32Array(n * 3); for (let i = 0, j = 0; i < n; i++, j += 3) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), X = c[0] * x + c[3] * y + c[6] * z, Y = c[1] * x + c[4] * y + c[7] * z, Z = c[2] * x + c[5] * y + c[8] * z, l = Math.hypot(X, Y, Z) || 1; out[j] = X / l; out[j + 1] = Y / l; out[j + 2] = Z / l; } }
+  };
+  const merge = (L, withN) => {
+    let nv = 0, ni = 0; for (const e of L) { bake(e, withN); nv += e.g.attributes.position.count; ni += e.g.index ? e.g.index.count : e.g.attributes.position.count; }
+    const P = new Float32Array(nv * 3), Q = withN ? new Float32Array(nv * 3) : null, I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let vo = 0, io = 0;
+    for (const e of L) {
+      const n = e.g.attributes.position.count, s = e.g.index ? e.g.index.array : null, c = s ? e.g.index.count : n, f = e.neg ? 1 : 0; P.set(e.bp, vo * 3); if (Q) Q.set(e.bn, vo * 3);
+      for (let k = 0; k + 2 < c; k += 3) { const i0 = s ? s[k] : k, i1 = s ? s[k + 1 + f] : k + 1 + f, i2 = s ? s[k + 2 - f] : k + 2 - f; I[io + k] = i0 + vo; I[io + k + 1] = i1 + vo; I[io + k + 2] = i2 + vo; } // у «отзеркаленного» предмета грани обходятся в обратную сторону, как это делает three
+      vo += n; io += c;
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); if (Q) g.setAttribute('normal', new THREE.BufferAttribute(Q, 3)); g.setIndex(new THREE.BufferAttribute(I, 1)); BT.n.merges++; return g;
+  };
+  const buildS = () => { BT.sDirty = false; BT.sAt = BT.tick; const L = [[], [], []]; for (const e of BT.ents) { e.sIn = (e.state & 1) === 1 && e.still >= needOf(e); if (e.sIn) L[e.side].push(e); } BT.sM.forEach((q, s) => { q.visible = L[s].length > 0; if (q.visible) { q.geometry.dispose(); q.geometry = merge(L[s], false); } }); }; // опустевшая сетка просто прячется: новая появляется только вместе с кадром, в котором её нарисуют, — так число геометрий у three не «дышит» (по нему проверяют утечки)
+  // сетка для прохода нормалей разбита на участки комнаты 8×8: участок целиком за кадром three не рисует вовсе (как раньше не рисовал отдельные предметы), а при перемене пересобирается только задетый участок
+  const cellOf = e => { const k = e.rad > 6 ? 'big' : Math.floor(e.cx / 8) + ',' + Math.floor(e.cz / 8); let c = BT.aC.get(k); if (!c) { BT.aC.set(k, c = { mesh: proxy(new THREE.Mesh(new THREE.BufferGeometry(), aMat), BT.aRoot), list: [], dirty: false, cull: k !== 'big' }); c.mesh.visible = false; } return c; };
+  const buildA = () => {
+    BT.aDirty = false; BT.aAt = BT.tick; for (const c of BT.aC.values()) c.list.length = 0;
+    for (const e of BT.ents) { const ok = (e.state & 2) === 2 && e.still >= needOf(e); if (ok && !e.aIn) { bake(e, true); e.ac = cellOf(e); e.ac.dirty = true; } e.aIn = ok; if (ok) e.ac.list.push(e); }
+    for (const c of BT.aC.values()) if (c.dirty) { c.dirty = false; c.mesh.visible = c.list.length > 0; if (c.mesh.visible) { c.mesh.geometry.dispose(); c.mesh.geometry = merge(c.list, true); c.mesh.geometry.computeBoundingSphere(); c.mesh.frustumCulled = false; BT.fresh.push(c); } } // новый участок в первый кадр рисуется, даже если он за кадром камеры: three должен его «увидеть» сразу
+  };
+  // один проход (bit: 1 — тени, 2 — нормали): стоящие предметы уже в общей сетке, подвижные из общей заготовки кладут свою матрицу в буфер копий; и те и другие на время прохода снимаются с показа
+  const begin = (bit, G) => {
+    const E = BT.ents, H = BT.hid; for (const q of G.values()) { q.n = 0; if (q.im && q.cap < q.want) drop(q); }
+    if (bit === 2) frus.setFromProjectionMatrix(m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (let k = 0, n = E.length; k < n; k++) {
+      const e = E[k]; if (!(e.state & bit)) continue;
+      if (!(bit === 1 ? e.sIn : e.aIn)) {
+        const q = bit === 1 ? e.sg : e.ag, a = e.el; if (!q || det3(a) <= 0) continue;
+        if (bit === 2 && e.o.frustumCulled) { if (!e.g.boundingSphere) e.g.computeBoundingSphere(); if (!frus.intersectsSphere(sph.copy(e.g.boundingSphere).applyMatrix4(e.o.matrixWorld))) continue; } // за кадром: в пачку не идёт, а three сам его отсечёт, как отсекал раньше
+        if (!q.im) { q.cap = q.want + 6; q.im = proxy(new THREE.InstancedMesh(q.g, q.mat, q.cap), q.root); q.im.castShadow = bit === 1; q.im.customDepthMaterial = depthI; q.im.renderOrder = 1e6; q.im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); }
+        const d = q.im.instanceMatrix.array, f = q.n++ * 16; for (let j = 0; j < 16; j++) d[f + j] = a[j];
+      }
+      const l = e.ly; H.push(l, l.mask); l.mask = 0;
+    }
+    for (const q of G.values()) if (q.im) { q.im.count = q.n; q.im.visible = q.n > 0; if (q.n) q.im.instanceMatrix.needsUpdate = true; }
+    // «размноженные» меши самой сцены (прутья клетки, опилки): в тенях им на время даём тот же материал глубины, в нормалях ставим в очередь рядом с копиями — шейдер не подбирается заново при каждой смене «с копиями / без»
+    const IM = BT.ims, R = BT.hidR; for (let k = 0; k < IM.length; k++) { const o = IM[k]; if (bit === 1) { const m = o.material; if (o.castShadow && o.customDepthMaterial === undefined && !Array.isArray(m) && !(m.alphaTest > 0 && (m.map || m.alphaMap)) && !m.displacementMap) { o.customDepthMaterial = depthI; R.push(o, undefined); } } else { R.push(o, o.renderOrder); o.renderOrder = 1e6; } }
+  };
+  const end = bit => { const H = BT.hid, V = BT.hidV, R = BT.hidR; for (let k = 0; k < H.length; k += 2) H[k].mask = H[k + 1]; for (let k = 0; k < V.length; k++) V[k].visible = true; for (let k = 0; k < R.length; k += 2) { if (bit === 1) R[k].customDepthMaterial = R[k + 1]; else R[k].renderOrder = R[k + 1]; } H.length = V.length = R.length = 0; };
+  const smRender = renderer.shadowMap.render;
+  renderer.shadowMap.render = function (lights, sc, cam) {
+    if (!BT.sOn || sc !== scene || !this.enabled || (!this.autoUpdate && !this.needsUpdate) || !lights.length) return smRender.call(this, lights, sc, cam);
+    track(); if (BT.sDirty || (BT.sWant && BT.tick - BT.sAt >= 30)) buildS();
+    begin(1, BT.sG); BT.sRoot.visible = true;
+    try { smRender.call(this, lights, sc, cam); } finally { end(1); BT.sRoot.visible = false; }
+  };
+  if (gtao && BT.aOn) {
+    gtao.overrideVisibility = function () {
+      if (BT.tracked !== BT.tick) track();
+      if (BT.aDirty || (BT.aWant && BT.tick - BT.aAt >= 30)) buildA();
+      const T = BT.trans, N = BT.nodes, LF = BT.leaf, H = BT.hid, V = BT.hidV;
+      for (let k = 0; k < T.length; k++) { const i = T[k], l = LF[i]; if (l) { H.push(l, l.mask); l.mask = 0; } else { N[i].visible = false; V.push(N[i]); } } // прозрачное в проходе нормалей не рисуется: одиночному предмету снимаем слой, а предмет с вложенными прячем целиком
+      begin(2, BT.aG); BT.aRoot.visible = true;
+    };
+    gtao.restoreVisibility = function () { end(2); BT.aRoot.visible = false; for (const c of BT.fresh) c.mesh.frustumCulled = c.cull; BT.fresh.length = 0; };
+    // у «копий» нормаль считается точно (обратная транспонированная матрица): у хомяка, сплюснутого дыханием, части повёрнуты, и приближённая формула three дала бы другой оттенок
+    gtao.normalMaterial.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <defaultnormal_vertex>', THREE.ShaderChunk.defaultnormal_vertex.replace('transformedNormal /= vec3( dot( im[ 0 ], im[ 0 ] ), dot( im[ 1 ], im[ 1 ] ), dot( im[ 2 ], im[ 2 ] ) );\n\ttransformedNormal = im * transformedNormal;', 'transformedNormal = transpose( inverse( im ) ) * transformedNormal;')); };
+  }
+}
 // ============ textures ============
 function canvasTex(w, h, draw, repeat) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -1336,7 +1495,7 @@ function quad(a, b, c, d) {
   return g;
 }
 const shaftTex = canvasTex(64, 128, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0.1)'); x.fillStyle = g; x.fillRect(0, 0, w, h); for (let i = 0; i < 9; i++) { x.clearRect(rand(0, w), 0, rand(1, 3), h); } x.clearRect(31, 0, 2, h); });
-const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, color: 0xfff0c0, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, color: 0xfff0c0, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }); // плоскость рисуем за один проход: иначе three рисует её дважды (изнанка, потом лицо) и каждый раз заново подбирает шейдер — картинка та же, а стоит как несколько предметов
 const patchTex = canvasTex(128, 96, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.filter = 'blur(3px)'; x.fillStyle = '#fff'; x.fillRect(8, 8, 52, 36); x.fillRect(68, 8, 52, 36); x.fillRect(8, 52, 52, 36); x.fillRect(68, 52, 52, 36); });
 const patchMat = new THREE.MeshBasicMaterial({ map: patchTex, color: 0xffe6a8, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false });
 const SH = { t0: V(4, 10.1, -9.8), t1: V(10, 10.1, -9.8), b0: V(4, 5.9, -9.8), b1: V(10, 5.9, -9.8), ft0: V(1.5, 0.03, -2.7), ft1: V(7.5, 0.03, -2.7), fb0: V(1.5, 0.03, -6.5), fb1: V(7.5, 0.03, -6.5) };
@@ -1568,7 +1727,7 @@ const toyBall = { r: 0.55, home: V(3, 0.55, 10), vel: V(0, 0, 0), mesh: null, co
   cyl(0.1, 0.1, 2.4, pm, GOAL.x - GOAL.hw - 0.1, 1.2, 12.0, room, 8); cyl(0.1, 0.1, 2.4, pm, GOAL.x + GOAL.hw + 0.1, 1.2, 12.0, room, 8);
   const bar = cyl(0.1, 0.1, GOAL.hw * 2 + 0.4, pm, GOAL.x, 2.4, 12.0, room, 8); bar.rotation.z = Math.PI / 2;
   const netTex = canvasTex(64, 64, (x, w, h) => { x.clearRect(0, 0, w, h); x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = 3; for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * 16, 0); x.lineTo(i * 16, h); x.stroke(); x.beginPath(); x.moveTo(0, i * 16); x.lineTo(w, i * 16); x.stroke(); } }, [4, 3]);
-  const nm = new THREE.MeshBasicMaterial({ map: netTex, transparent: true, side: THREE.DoubleSide, depthWrite: false }); room.userData.goalNet = nm;
+  const nm = new THREE.MeshBasicMaterial({ map: netTex, transparent: true, side: THREE.DoubleSide, depthWrite: false, forceSinglePass: true }); room.userData.goalNet = nm; // каждая стенка сетки — плоскость: один проход вместо двух, картинка та же
   const back = new THREE.Mesh(new THREE.PlaneGeometry(GOAL.hw * 2 + 0.4, 2.4), nm); back.position.set(GOAL.x, 1.2, 13.3); room.add(back);
   [-1, 1].forEach(s => { const side = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2.4), nm); side.rotation.y = Math.PI / 2; side.position.set(GOAL.x + s * (GOAL.hw + 0.1), 1.2, 12.65); room.add(side); });
   const top = new THREE.Mesh(new THREE.PlaneGeometry(GOAL.hw * 2 + 0.4, 1.3), nm); top.rotation.x = Math.PI / 2; top.position.set(GOAL.x, 2.4, 12.65); room.add(top);
@@ -3537,7 +3696,7 @@ const ARCADE = [ // все автоматы — в одном углу, букв
   { id: 'knit', name: 'Вязалочка',   e: '🧶', x: -12.2,  z: 13.2, ry: Math.PI,     px: -12.2,  pz: 11.1, c1: '#b37bff', c2: '#ffb0e0', hint: 'Соединяй клубки!' },
 ];
 const ARCADE_GAMES = {};
-const arcade = { open: null, near: null, screens: {} };
+const arcade = { open: null, near: null, screens: {}, wait: null };
 CIRCLES.push([-16.6, 12.6, 0.75]); // тумба с кубком в углу
 VAC_AVOID.push([-14.2, 10.6, 2.6]);
 ARCADE.forEach(a => RECTS.push(Math.abs(Math.sin(a.ry)) > 0.5 ? [a.x, a.z, 0.72, 0.86] : [a.x, a.z, 0.86, 0.72])); // автоматы — препятствия
@@ -3901,10 +4060,20 @@ function openArcade(id) {
   walk.joy.x = walk.joy.y = 0; walk.keys = {}; walk.target = null; walk.flick = 0; camera.clearViewOffset();
   document.body.classList.add('gaming'); $('#arcade').classList.add('show'); sfx('pop');
   state.totals.arcade = (state.totals.arcade || 0) + 1;
-  try { const v = new GameView(a, $('#arcadeStage'), arcadeApi(id)); arcade.view = v; G.open(v, v.api); v.resize(); v.intro(); } catch (e) { console.error(e); closeArcade(); toast('Автомат сломался 😿'); }
+  try { const v = new GameView(a, $('#arcadeStage'), arcadeApi(id)); arcade.view = v; G.open(v, v.api); v.resize(); v.intro(); arcadeWarm(v); } catch (e) { console.error(e); closeArcade(); toast('Автомат сломался 😿'); }
 }
+// Шейдеры новой сцены раньше собирались прямо в первом кадре игры: всё замирало на 150–300 мс (на телефоне дольше). Теперь просим видеокарту собрать их в фоне
+// и первый кадр игры рисуем, когда они готовы, но ждём не дольше трети секунды (дальше — как раньше, только сборка уже идёт); заставка игры в это время уже на экране.
+function arcadeWarm(v) {
+  if (QS.get('det') || QS.get('warm') === '0' || !v.scene || !v.camera) return; // проверочный режим «кадр в кадр» — всё сразу, как раньше
+  arcade.wait = { v, mats: shadersStart(v.scene, v.camera, fxOn && fx ? fx.renderTarget1 : null), t: performance.now() };
+}
+// Просим видеокарту собрать шейдеры сцены (для той же цели отрисовки, что и настоящий кадр) и потом спрашиваем, готовы ли: вопрос игру не останавливает.
+// Материал за это время могли убрать (игру закрыли) — тогда и ждать нечего.
+function shadersStart(sc, cam, rt) { let mats = []; try { renderer.setRenderTarget(rt); mats = [...renderer.compile(sc, cam)]; } catch (e) { mats = []; } renderer.setRenderTarget(null); return mats; }
+function shadersReady(mats) { try { for (const m of mats) { const pr = renderer.properties.get(m).currentProgram; if (pr && !pr.isReady()) return false; } } catch (e) { return true; } return true; }
 function closeArcade() {
-  if (!arcade.open) return; const v = arcade.view; arcade.view = null; arcade.open = null;
+  if (!arcade.open) return; const v = arcade.view; arcade.view = null; arcade.open = null; arcade.wait = null;
   if (v) v.close(); renderPlush(); document.body.classList.remove('gaming'); $('#arcade').classList.remove('show'); $('#arcadeStage').innerHTML = ''; save(); updateHud(true); if (!walk.on) setTimeout(showPopup, 300);
 }
 $('#arcadeBtn').addEventListener('click', () => { if (arcade.near) openArcade(arcade.near.id); });
@@ -4049,17 +4218,25 @@ function plushGeo(id) {
 function plushMesh(id, shiny) { // игрушка: группа с одной сеткой, центр в нуле, рост ~1, мордочкой к +z; shiny — блестящая
   const g = new THREE.Group(), m = new THREE.Mesh(plushGeo(id), shiny ? plushShiny : id === 'goldham' ? plushGold : id.startsWith('cap') || id === 'bag' ? plushGloss : plushMat); m.castShadow = m.receiveShadow = true; g.add(m); g.userData.mesh = m; return g;
 }
-function plushThumbs() { // маленькие портреты игрушек для коллекции — снимаются один раз; под ключом id + '*' — блестящая
-  if (plushThumbCache.carrot) return plushThumbCache; const Z = 112, rt = new THREE.WebGLRenderTarget(Z, Z, { samples: 4 }), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 0.1, 20), buf = new Uint8Array(Z * Z * 4), cc = new THREE.Color(), ca = renderer.getClearAlpha(); renderer.getClearColor(cc);
-  cam.position.set(0.55, 0.55, 2.75); cam.lookAt(0, 0.01, 0); sc.environment = baseEnv; sc.environmentIntensity = 0.45; sc.add(new THREE.HemisphereLight(0xffffff, 0xd8b8e8, 1.3)); const l = new THREE.DirectionalLight(0xffffff, 1.7); l.position.set(2, 4, 4); sc.add(l);
-  const c = document.createElement('canvas'); c.width = c.height = Z; const x = c.getContext('2d'); renderer.setClearColor(0x000000, 0);
+// Портреты снимаются по одному (plushThumbStep). Пока в комнате открыто какое-нибудь окно (магазин, задания) и комната за ним рисуется вдвое реже, игра потихоньку снимает их заранее —
+// тогда первое открытие «Хваталки» не тратит на них 100–200 мс. Не успела — plushThumbs() доснимает оставшиеся сразу, как раньше.
+let plushTJ = null;
+function plushThumbs() { while (!plushThumbStep()) { /* доснимаем оставшиеся */ } return plushThumbCache; } // маленькие портреты игрушек для коллекции — снимаются один раз; под ключом id + '*' — блестящая
+function plushThumbStep() { // очередной портрет; true — готовы все
+  if (plushThumbCache.done) return true;
+  if (!plushTJ) { const Z = 112, sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 0.1, 20), c = document.createElement('canvas'), l = new THREE.DirectionalLight(0xffffff, 1.7); c.width = c.height = Z;
+    cam.position.set(0.55, 0.55, 2.75); cam.lookAt(0, 0.01, 0); sc.environment = baseEnv; sc.environmentIntensity = 0.45; sc.add(new THREE.HemisphereLight(0xffffff, 0xd8b8e8, 1.3)); l.position.set(2, 4, 4); sc.add(l);
+    plushTJ = { Z, rt: new THREE.WebGLRenderTarget(Z, Z, { samples: 4 }), sc, cam, buf: new Uint8Array(Z * Z * 4), c, x: c.getContext('2d'), i: 0 }; }
+  const { Z, rt, sc, cam, buf, c, x } = plushTJ, cc = new THREE.Color(), ca = renderer.getClearAlpha(), id = PLUSH[plushTJ.i >> 1].id, shiny = (plushTJ.i & 1) === 1; renderer.getClearColor(cc); renderer.setClearColor(0x000000, 0);
   const spark = (px, py, r) => { x.save(); x.translate(px, py); x.shadowColor = '#ffb300'; x.shadowBlur = 5; x.fillStyle = '#fffbe0'; for (let k = 0; k < 2; k++) { x.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, q = i % 2 ? r * 0.26 : r; x.lineTo(Math.sin(a) * q, -Math.cos(a) * q); } x.fill(); } x.restore(); };
-  for (const { id } of PLUSH) for (const shiny of [false, true]) {
+  {
     const g = plushMesh(id, shiny); sc.add(g); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(sc, cam); renderer.readRenderTargetPixels(rt, 0, 0, Z, Z, buf); sc.remove(g);
     const im = x.createImageData(Z, Z); for (let j = 0; j < Z; j++) for (let i = 0; i < Z; i++) { const a = ((Z - 1 - j) * Z + i) * 4, b = (j * Z + i) * 4; const al = buf[a + 3] / 255; for (let k = 0; k < 3; k++) im.data[b + k] = al ? 255 * Math.pow(Math.min(1, buf[a + k] / 255 / al), 1 / 2.2) : 0; im.data[b + 3] = buf[a + 3]; } x.putImageData(im, 0, 0);
     if (shiny) { spark(90, 22, 17); spark(20, 78, 12); spark(96, 84, 8); } plushThumbCache[id + (shiny ? '*' : '')] = c.toDataURL();
   }
-  renderer.setRenderTarget(null); renderer.setClearColor(cc, ca); rt.dispose(); return plushThumbCache;
+  renderer.setRenderTarget(null); renderer.setClearColor(cc, ca);
+  if (++plushTJ.i < PLUSH.length * 2) return false;
+  rt.dispose(); plushTJ = null; plushThumbCache.done = true; return true;
 }
 
 // ---- «Хваталка»: нажми на игрушку — клешня сама слетает за ней и достаёт. Промахов нет: что видишь, то и получаешь ----
@@ -5217,18 +5394,39 @@ ARCADE_GAMES.race = {
   const major = L => { const k = [0, 0, 0, 0, 0]; L.forEach(b => { if (b.c >= 0) k[b.c]++; }); const m = Math.max(...k); return m ? k.indexOf(m) : 6; }; // каким цветом вяжет хлопушка: тем, которого в ней больше
 
   // ---------- гардероб ----------
-  function thumb(id, Z = 96) { // маленький портрет вещи: настоящая 3D-модель на прозрачном фоне (связанная — в своих цветах)
-    const rt = new THREE.WebGLRenderTarget(Z, Z, { samples: 4 }), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(20, 1, 0.1, 30), buf = new Uint8Array(Z * Z * 4), cc = new THREE.Color(), ca = renderer.getClearAlpha(), g = buildAcc(id), bx = new THREE.Box3().setFromObject(g), c = bx.getCenter(V(0, 0, 0)), sz = bx.getSize(V(0, 0, 0)), r = Math.max(sz.x, sz.y, sz.z * 0.75) * 0.5, l = new THREE.DirectionalLight(0xffffff, 1.9);
-    renderer.getClearColor(cc); sc.environment = baseEnv; sc.environmentIntensity = 0.5; l.position.set(2, 4, 5); sc.add(new THREE.HemisphereLight(0xffffff, 0xe0c8e8, 1.5), l, g); if (id === 'cape') cam.position.set(c.x + r * 3.6, c.y + r * 3, c.z - r * 4.6); else cam.position.set(c.x + r * 1.5, c.y + r * 1.7, c.z + r * 6.4); cam.lookAt(c); // плащ показываем со спины
-    renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(sc, cam); renderer.readRenderTargetPixels(rt, 0, 0, Z, Z, buf); renderer.setRenderTarget(null); renderer.setClearColor(cc, ca);
+  function thumbPrep(id, Z = 96) { // сцена портрета: модель вещи, свет и камера
+    const had = new Set(Object.keys(buildAcc._knit || {})), rt = new THREE.WebGLRenderTarget(Z, Z, { samples: 4 }), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(20, 1, 0.1, 30), g = buildAcc(id), bx = new THREE.Box3().setFromObject(g), c = bx.getCenter(V(0, 0, 0)), sz = bx.getSize(V(0, 0, 0)), r = Math.max(sz.x, sz.y, sz.z * 0.75) * 0.5, l = new THREE.DirectionalLight(0xffffff, 1.9);
+    sc.environment = baseEnv; sc.environmentIntensity = 0.5; l.position.set(2, 4, 5); sc.add(new THREE.HemisphereLight(0xffffff, 0xe0c8e8, 1.5), l, g); if (id === 'cape') cam.position.set(c.x + r * 3.6, c.y + r * 3, c.z - r * 4.6); else cam.position.set(c.x + r * 1.5, c.y + r * 1.7, c.z + r * 6.4); cam.lookAt(c); // плащ показываем со спины
+    return { id, rt, sc, cam, g, fresh: Object.keys(buildAcc._knit || {}).filter(k => !had.has(k)) }; // fresh — рисунки пряжи, нарисованные именно для этого портрета
+  }
+  function thumb(id, Z = 96, J = thumbPrep(id, Z)) { // маленький портрет вещи: настоящая 3D-модель на прозрачном фоне (связанная — в своих цветах)
+    const { rt, sc, cam, g } = J, buf = new Uint8Array(Z * Z * 4), cc = new THREE.Color(), ca = renderer.getClearAlpha();
+    renderer.getClearColor(cc); renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(sc, cam); renderer.readRenderTargetPixels(rt, 0, 0, Z, Z, buf); renderer.setRenderTarget(null); renderer.setClearColor(cc, ca);
     const cv = document.createElement('canvas'); cv.width = cv.height = Z; const x = cv.getContext('2d'), im = x.createImageData(Z, Z);
     for (let j = 0; j < Z; j++) for (let i = 0; i < Z; i++) { const a = ((Z - 1 - j) * Z + i) * 4, b = (j * Z + i) * 4, al = buf[a + 3] / 255; for (let k = 0; k < 3; k++) im.data[b + k] = al ? 255 * Math.pow(Math.min(1, buf[a + k] / 255 / al), 1 / 2.2) : 0; im.data[b + 3] = buf[a + 3]; }
-    x.putImageData(im, 0, 0); g.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); rt.dispose(); return cv.toDataURL();
+    x.putImageData(im, 0, 0); rt.dispose(); thumbOld.push(g); clearTimeout(thumbT); thumbT = setTimeout(thumbFree, 400);
+    for (const k of J.fresh) { const q = buildAcc._knit[k]; if (q && q.map) q.map.dispose(); if (q && q.bump) q.bump.dispose(); } // портрет снят — рисунки пряжи из видеопамяти убираем сразу (их было около 20 МБ): сами рисунки остаются в памяти страницы и загрузятся снова, когда вещь наденут или начнут вязать
+    return cv.toDataURL();
   }
+  // Модели портретов убираем не сразу, а когда снята вся пачка (портреты идут кадр за кадром): three выбрасывает шейдер вместе с последним его материалом,
+  // и раньше каждая следующая вещь собирала те же шейдеры заново — двенадцать раз подряд.
+  const thumbOld = []; let thumbT = 0, thumbJob = null;
+  // На заставке портреты снимаются по одному, и шейдеры каждой вещи собираются в фоне (видеокарта умеет это делать, не останавливая игру): раньше каждый портрет был рывком в 30–100 мс.
+  function thumbNext() {
+    const todo = ORDER.find(id => !THUMB[id]);
+    if (!todo) { if (thumbJob) { thumbJob.rt.dispose(); thumbOld.push(thumbJob.g); thumbJob = null; clearTimeout(thumbT); thumbT = setTimeout(thumbFree, 400); } return false; }
+    if (QS.get('det')) { THUMB[todo] = thumb(todo); return true; } // проверочный режим «кадр в кадр»: всё сразу, как раньше
+    if (thumbJob && thumbJob.id !== todo) { thumbJob.rt.dispose(); thumbOld.push(thumbJob.g); thumbJob = null; }
+    let made = false; if (thumbJob && (performance.now() - thumbJob.t > 600 || shadersReady(thumbJob.mats))) { THUMB[todo] = thumb(todo, 96, thumbJob); thumbJob = null; made = true; }
+    const next = ORDER.find(id => !THUMB[id]);
+    if (next && !thumbJob) { thumbJob = thumbPrep(next); thumbJob.mats = shadersStart(thumbJob.sc, thumbJob.cam, thumbJob.rt); thumbJob.t = performance.now(); }
+    return made;
+  }
+  function thumbFree() { for (const g of thumbOld) g.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); thumbOld.length = 0; }
   const tile = (id, cur) => { const k = lvl(id); return `<i class="knit-i${k ? ' own' : ''}${k >= 3 ? ' max' : ''}${cur ? ' cur' : ''}" data-id="${id}">${THUMB[id] ? `<img src="${THUMB[id]}" alt="" draggable="false">` : `<em>${ACCS[id].e}</em>`}<s>${k ? '★'.repeat(k) + `<u>${'★'.repeat(3 - k)}</u>` : ''}</s></i>`; };
   const wardHtml = cur => `<div class="knit-w">${ORDER.map(id => tile(id, id === cur)).join('')}</div>`;
   function wardrobe() { // гардероб на заставке: что уже связано и что впереди; нажми на вещь — свяжем её
-    if (!v.card || v.state !== 'intro') return; const todo = ORDER.find(id => !THUMB[id]); if (todo) { THUMB[todo] = thumb(todo); S.wardNew = true; } // по одному портрету за кадр — без рывка
+    if (!v.card || v.state !== 'intro') return; if (thumbNext()) S.wardNew = true; // по одному портрету за кадр — без рывка
     if (S.ward && !S.wardNew) return; S.wardNew = false;
     if (!S.ward) { S.ward = document.createElement('div'); S.ward.className = 'knit-wb'; S.ward.addEventListener('click', e => { e.stopPropagation(); const q = e.target.closest('.knit-i'); if (!q || !S || v.state !== 'intro' || q.dataset.id === S.gid) return; api.data.want = q.dataset.id; api.save(); garment(q.dataset.id); S.wardNew = true; api.sfx('pop'); }); v.card.lastElementChild.prepend(S.ward); }
     const have = ORDER.filter(owned).length; S.ward.innerHTML = `${wardHtml(S.gid)}<div class="knit-wn">Вяжем: <b>${ACCS[S.gid].e} ${ACCS[S.gid].name}</b> · ${have < ORDER.length ? `${have}/${ORDER.length}` : `⭐ ${ORDER.reduce((a, id) => a + lvl(id), 0)}/${ORDER.length * 3}`}</div>`; // всё связано — дальше считаем звёздочки
@@ -6511,7 +6709,13 @@ function probeSoon() { clearTimeout(probeT); probeT = setTimeout(refreshProbe, 3
 // ============ main loop ============
 const clock = new THREE.Clock();
 // автоподстройка качества под слабые устройства
-let qLevel = 0, qAcc = 0, qN = 0, qWarm = 0;
+let qLevel = 0, qAuto = 0, qSi = 0, qScale = 1;
+// «Авто» правит две ручки: долю плотности пикселей (QSC) и уровень. Пока упираемся в видеокарту — сначала убавляем пиксели (эффекты остаются), потом снимаем эффекты.
+const QSC = [1, 0.85, 0.72];
+const QA = { t: 0, n: 0, js: 0, warm: 0, bad: 0, good: 0, wait: 12, probe: 0, alt: false, back: [0, 0], ref: 0, from: [0, 0], ext: 0, moves: 0 };
+const GFX_KEY = 'hamsterCage3d_gfxAuto', gfxSig = () => screen.width + 'x' + screen.height + '@' + (devicePixelRatio || 1);
+// Частота кадров: на экране быстрее 60 Гц рисуем каждый второй-третий кадр экрана (около 60 в секунду), под открытым окном — около 30. Адрес с ?pace=0 — рисовать каждый кадр экрана.
+const FP = { on: QS.get('pace') !== '0', prev: 0, last: 0, gaps: [], scr: 1000 / 60, hz: 60, div: 1, n: 1, mSince: 0, slow: false, js: 0 };
 const GFX = {
   auto:  { e: '✨', name: 'Авто', desc: 'подстраивается под устройство' },
   ultra: { e: '💎', name: 'Ультра', desc: 'максимум красоты, без упрощений' },
@@ -6522,10 +6726,13 @@ const gfxMode = () => QS.get('q') ? 'fixed' : (GFX[state.gfx] ? state.gfx : 'aut
 // Плотность пикселей для уровня качества — с потолком по числу пикселей. Один множитель подходит не всем экранам:
 // «x1.75» на телефоне — это 1 мегапиксель, а в окне на весь большой монитор — 8–11, и там даже сильная видеокарта давала 10–15 кадров в секунду.
 function pixelRatioFor(l) {
-  const ultra = gfxMode() === 'ultra' || QS.get('q') === 'high', dpr = devicePixelRatio || 1;
-  const pr = l >= 6 ? 0.8 : l >= 4 ? 1 : l >= 3 ? Math.min(dpr, 1.25) : Math.min(dpr, ultra ? 2 : 1.75);
-  const mp = ultra ? 5 : l >= 6 ? 1.2 : l >= 4 ? 1.8 : l >= 3 ? 2.4 : 3; // потолок в мегапикселях: телефоны и планшеты до него не достают, картинка на них прежняя
-  return Math.min(pr, Math.sqrt(mp * 1e6 / Math.max(1, innerWidth * innerHeight)));
+  const ultra = gfxMode() === 'ultra' || QS.get('q') === 'high', dpr = devicePixelRatio || 1, sc = gfxMode() === 'auto' ? qScale : 1;
+  const f = k => {
+    const pr = k >= 6 ? 0.8 : k >= 4 ? 1 : k >= 3 ? Math.min(dpr, 1.25) : Math.min(dpr, ultra ? 2 : 1.75);
+    const mp = ultra ? 5 : k >= 6 ? 1.2 : k >= 4 ? 1.8 : k >= 3 ? 2.4 : 3; // потолок в мегапикселях: телефоны и планшеты до него не достают, картинка на них прежняя
+    return Math.min(pr, Math.sqrt(mp * 1e6 / Math.max(1, innerWidth * innerHeight)));
+  };
+  return sc < 1 ? Math.min(f(l), Math.max(f(0) * sc, Math.min(f(0), 0.75))) : f(l); // в «Авто» плотность убавляется ступенями (но не ниже 0.75) ещё до снятия эффектов; «Ультра», «Экономия» и уровень из адреса — как раньше
 }
 function applyQuality(l) {
   qLevel = l;
@@ -6539,18 +6746,51 @@ function applyQuality(l) {
   flakes.visible = dust.visible = l < 5;
   if (!fxOn) freeFx();
 }
-function qualityTick(raw) {
-  if (gfxMode() !== 'auto' || raw > 0.3) return; // долгий кадр после сворачивания вкладки — не повод портить картинку
-  qWarm += raw; if (qWarm < 4) return;
-  qAcc += raw; qN++;
-  if (qAcc < 2.5) return;
-  const avg = qAcc / qN; qAcc = 0; qN = 0;
-  if (avg > 1 / 26 && qLevel < 6) applyQuality(qLevel + 1);
+// Автоподстройка. Цель — частота, с которой игра рисует (обычно 60 кадров в секунду).
+//  • ниже 80% цели: убавляем пиксели (две ступени), потом снимаем затенение углов; если кадр упирается в скрипт, а не в видеокарту, пиксели не помогут — их не трогаем;
+//  • ниже 58% цели два замера подряд: снимаем остальное по уровню; ниже 45% — решаем вдвое быстрее и шагаем через ступень;
+//  • держится 93% цели — через 12 секунд пробуем шаг обратно; не удержался — возвращаемся и ждём вдвое дольше (до 10 минут), чтобы картинка не «мигала»;
+//  • найденное запоминается для этого устройства: следующий запуск начинается с него, а не с долгого спуска.
+function qSet(l, si) { qAuto = Math.max(0, Math.min(6, l)); qSi = Math.max(0, Math.min(QSC.length - 1, si)); qScale = QSC[qSi]; applyQuality(qAuto); QA.moves++; try { localStorage.setItem(GFX_KEY, JSON.stringify({ l: qAuto, s: qSi, x: Math.round(QA.ext), k: gfxSig() })); } catch (e) { /* хранилище недоступно — выбор просто не запомнится */ } }
+function qPixels(si) { const s = qScale; qScale = QSC[si]; const pr = pixelRatioFor(qLevel); qScale = s; return Math.abs(pr - renderer.getPixelRatio()) > 0.02; } // изменит ли эта доля плотность (на уровнях 3+ и на большом окне она уже упирается в свой предел)
+function qRestore() { qAuto = qSi = 0; qScale = 1; QA.warm = QA.t = QA.n = QA.js = QA.bad = QA.good = QA.probe = 0; QA.wait = 12; QA.alt = false; QA.ref = QA.ext = 0; if (gfxMode() !== 'auto') return; try { const v = JSON.parse(localStorage.getItem(GFX_KEY) || 'null'); if (v && v.k === gfxSig() && v.l >= 0 && v.l <= 6 && v.s >= 0 && v.s < QSC.length) { qAuto = v.l | 0; qSi = v.s | 0; qScale = QSC[qSi]; QA.ext = v.x > 0 ? +v.x : 0; } } catch (e) { qAuto = qSi = 0; qScale = 1; } }
+function qualityTick(raw, js) {
+  if (gfxMode() !== 'auto') return;
+  if (raw > 0.25) { QA.t = QA.n = QA.js = 0; return; } // долгий кадр (сворачивали вкладку, открывалась мини-игра) — не повод портить картинку: замер начинаем заново
+  QA.warm += raw; if (QA.warm < 3) return;
+  QA.t += raw; QA.n++; QA.js += js;
+  const goal = Math.min(60, 1000 / (FP.div * FP.scr), QA.ext || 60);
+  if (QA.t < 1.5 && !(QA.t >= 0.75 && QA.n / QA.t < goal * 0.45)) return;
+  const sec = QA.t, fps = QA.n / sec, cpu = QA.js / QA.n > 550 / goal; QA.t = QA.n = QA.js = 0; // cpu — скрипт один съедает больше половины времени, отведённого на кадр: меньше пикселей тут не поможет
+  if (QA.ext && fps > QA.ext * 1.4) { QA.ext = 0; return; } // внешнее ограничение частоты сняли (выключили энергосбережение) — снова целимся в полную
+  if (fps < goal * 0.8) {
+    QA.good = 0; QA.bad++;
+    if (QA.probe > 0) { QA.probe = 0; QA.wait = Math.min(600, QA.wait * 2); QA.alt = !QA.alt; qSet(QA.back[0], QA.back[1]); return; } // пробный шаг вверх не удержался — возвращаемся
+    const awful = fps < goal * 0.45;
+    if (!QA.ref) { QA.ref = fps; QA.from = [qAuto, qSi]; }
+    if (!cpu && qSi < QSC.length - 1 && qPixels(qSi + 1)) { qSet(qAuto, awful ? QSC.length - 1 : qSi + 1); QA.bad = 0; return; }
+    if (qAuto >= 6) { // спустились до самого низа, а частота всё ещё не та: быстрее это устройство не может. Принимаем его частоту за цель — тогда «Авто» само поднимется до лучшей картинки, которая её держит;
+      QA.ext = fps * 1.04; const none = QA.ref > 0 && fps < QA.ref * 1.12; QA.ref = 0; QA.bad = 0; if (none) qSet(QA.from[0], QA.from[1]); else qSet(qAuto, qSi); return; // а если спуск вообще ничего не дал — сразу возвращаем, как было
+    }
+    // Пикселей стало вдвое меньше, затенение снято, скрипт почти свободен — а частота та же. Значит, её держит не игра: режим энергосбережения (телефон даёт 30 кадров) или занятая система.
+    // Портить картинку дальше бесполезно: возвращаем, как было, и считаем эту частоту целью, пока она не вырастет.
+    if (!cpu && qAuto >= 1 && qAuto > QA.from[0] && qSi > QA.from[1] && fps < QA.ref * 1.12) { QA.ext = fps * 1.04; QA.ref = 0; QA.bad = 0; qSet(QA.from[0], QA.from[1]); return; }
+    if (qAuto >= 1 && !(fps < goal * 0.58 && (QA.bad >= 2 || awful))) return; // постобработку, шерсть и тени трогаем, только когда всё заметно дёргается — и не по одному замеру
+    qSet(qAuto + (awful && qAuto >= 1 ? 2 : 1), qSi); QA.bad = 0;
+  } else {
+    QA.bad = 0; QA.ref = 0;
+    if (QA.probe > 0 && --QA.probe === 0) QA.wait = 12; // пробный шаг удержался
+    if (fps < goal * 0.93) { QA.good = 0; return; }
+    QA.good += sec; if (QA.good < QA.wait) return;
+    const canL = qAuto > 0, canS = qSi > 0 && qPixels(qSi - 1); if (!canL && !canS) return;
+    QA.good = 0; QA.probe = 2; QA.back = [qAuto, qSi];
+    if (canL && !(QA.alt && canS)) qSet(qAuto - 1, qSi); else qSet(qAuto, qSi - 1); // обычно сначала возвращаем эффект; если прошлая проба не удалась — пробуем вернуть пиксели
+  }
 }
 function renderGfxBtn() { const g = GFX[gfxMode()] || GFX.ultra; $('#gfxBtn').textContent = g.e; $('#gfxBtn').title = 'Графика: ' + g.name; }
 $('#gfxBtn').onclick = () => {
   const order = ['auto', 'ultra', 'fast'], next = order[(order.indexOf(gfxMode()) + 1) % order.length];
-  state.gfx = next; qWarm = qAcc = qN = 0; applyQuality(next === 'fast' ? 4 : 0); renderGfxBtn(); save();
+  state.gfx = next; try { localStorage.removeItem(GFX_KEY); } catch (e) { /* нечего забывать */ } qRestore(); applyQuality(next === 'fast' ? 4 : 0); renderGfxBtn(); save();
   toast(`${GFX[next].e} Графика: <b>${GFX[next].name}</b> — ${GFX[next].desc}`);
 };
 // фокус «миниатюры», размытие фона под окнами и цвет по времени суток
@@ -6609,8 +6849,8 @@ function perfShow(on) {
 function perfReport() {
   const P = PF, gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info'), c = renderer.domElement, f = (v, d = 1) => v.toFixed(d), row = q => `${q.c} ${q.ms ? q.ms + ' мс — ' : ''}${q.why}`;
   const L = [`Хомячья клетка — отчёт о скорости, ${new Date().toLocaleString('ru-RU')}`, `Браузер: ${navigator.userAgent}`, `Видеокарта: ${gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}`,
-    `Окно ${innerWidth}×${innerHeight}, плотность экрана ${devicePixelRatio}, экран около ${P.hz} Гц. Рисуем ${c.width}×${c.height} = ${f(c.width * c.height / 1e6)} Мп`,
-    `Графика: ${(GFX[gfxMode()] || { name: 'из адреса' }).name}, уровень ${qLevel}, эффекты ${fxOn ? 'вкл' : 'выкл'}. Замер видеокарты: ${P.ext ? 'есть' : 'браузер не даёт'}`, '',
+    `Окно ${innerWidth}×${innerHeight}, плотность экрана ${devicePixelRatio}, экран около ${FP.hz} Гц, рисуем ${FP.div > 1 ? 'каждый ' + FP.div + '-й его кадр (до ' + Math.round(1000 / (FP.div * FP.scr)) + ' к/с)' : 'каждый его кадр'}. Холст ${c.width}×${c.height} = ${f(c.width * c.height / 1e6)} Мп`,
+    `Графика: ${(GFX[gfxMode()] || { name: 'из адреса' }).name}, уровень ${qLevel}${gfxMode() === 'auto' ? ' (авто: пиксели ×' + qScale + ')' : ''}, эффекты ${fxOn ? 'вкл' : 'выкл'}. Замер видеокарты: ${P.ext ? 'есть' : 'браузер не даёт'}`, '',
     'По экранам (кадров/с · доля медленных кадров · худший кадр · скрипт = логика + рисование · видеокарта · вызовов отрисовки · треугольников · сколько смотрели):'];
   for (const [w, V] of Object.entries(P.views)) if (V.n > 30) L.push(`• ${w}: ${Math.round(V.n * 1000 / V.t)} к/с · ${f(V.slow * 100 / V.n)}% · ${Math.round(V.worst)} мс · ${f(V.js / V.n)} = ${f((V.js - V.draw) / V.n)} + ${f(V.draw / V.n)} мс · ${V.gpuN ? f(V.gpu / V.gpuN) + ' мс' : '—'} · ${Math.round(V.calls / V.n)} · ${Math.round(V.tris / V.n / 1000)} тыс. · ${Math.round(V.t / 1000)} с`);
   L.push('', 'Просадки и смены качества:', ...(P.log.length ? P.log.slice(-25).map(row) : ['не было']));
@@ -6628,7 +6868,8 @@ function perfTick(raw, t0) {
   const view = arcade.view, w = view ? 'игра «' + ((ARCADE.find(a => a.id === arcade.open) || {}).name || arcade.open) + '»' : walk.on ? (walk.fp ? 'прогулка глазами хомяка' : 'прогулка') : 'комната';
   const hhmmss = () => new Date().toTimeString().slice(0, 8);
   if (w !== P.where) { P.prev = P.where; P.where = w; P.whereT = now; }
-  if (qLevel !== P.lvl) { if (P.lvl >= 0) { P.log.push({ c: hhmmss(), ms: 0, why: `качество: уровень ${P.lvl} → ${qLevel}` + (gfxMode() === 'auto' && qLevel > P.lvl ? ` (авто: было ${Math.round(1000 / P.avg)} к/с)` : '') }); P.lvlT = now; } P.lvl = qLevel; }
+  const lv = qLevel + (gfxMode() === 'auto' ? 1 - qScale : 0);
+  if (lv !== P.lvl) { if (P.lvl >= 0) { P.log.push({ c: hhmmss(), ms: 0, why: `качество: уровень ${Math.floor(P.lvl)} → ${qLevel}` + (gfxMode() === 'auto' ? `, пиксели ×${qScale}` + (lv > P.lvl ? ` (авто: было ${Math.round(1000 / P.avg)} к/с)` : ' (авто: пробуем вернуть)') : '') }); P.lvlT = now; } P.lvl = lv; }
   if (ms > Math.max(50, P.avg * 2.5)) { // просадка: кадр вдвое-втрое дольше обычного. Долгая работа была в ПРОШЛОМ кадре — смотрим на его цифры
     const why = now - P.whereT < 900 ? `переход: ${P.prev || 'запуск'} → ${w}` : now - P.lvlT < 900 ? 'смена качества' : P.pjs > ms * 0.5 ? (P.pdraw > P.pjs * 0.6 ? `скрипт: рисование ${Math.round(P.pdraw)} мс (новые текстуры или шейдеры)` : `скрипт: логика игры ${Math.round(P.pjs - P.pdraw)} мс`) : 'не скрипт игры: браузер, система или видеокарта';
     P.log.push({ c: hhmmss(), ms: Math.round(ms), why: `${why} [${w}]` }); if (P.log.length > 40) P.log.shift();
@@ -6642,15 +6883,15 @@ function perfTick(raw, t0) {
   // раз в полсекунды — цифры, вывод и график
   P.ui = now;
   const fps = P.n * 1000 / P.t, avg = P.t / P.n, jsA = P.js / P.n, drawA = P.draw / P.n, gpuA = P.gpuN ? P.gpu / P.gpuN : null, med = P.gaps.slice().sort((a, b) => a - b)[P.gaps.length >> 1];
-  if (P.gaps.length >= 60) { P.hzs.push([60, 75, 90, 120, 144, 165, 240].reduce((a, b) => Math.abs(b - 1000 / med) < Math.abs(a - 1000 / med) ? b : a)); if (P.hzs.length > 20) P.hzs.shift(); P.hz = Math.max(...P.hzs); }
-  const target = Math.min(P.hz, 60), ok = fps >= target * 0.92;
+  P.hz = FP.hz; // частоту экрана считает framePace — по вызовам браузера, а не по нашим кадрам (их теперь может быть вдвое меньше)
+  const cap = 1000 / (FP.n * FP.scr), target = Math.min(cap, 60), ok = fps >= target * 0.92;
   const verdict = ok ? '✅ плавно' : jsA > avg * 0.55 ? (drawA > jsA * 0.6 ? '🧮 тормозит процессор: рисуется слишком много предметов' : '🧮 тормозит процессор: логика игры')
     : gpuA !== null && gpuA > avg * 0.5 ? '🎮 тормозит видеокарта: много пикселей или эффектов' : gpuA !== null ? '🌀 игра не загружена — мешает что-то снаружи: другие программы, вкладки, перегрев' : '🎮 скрипт свободен: упираемся в видеокарту или в систему';
   const c = renderer.domElement, E = P.el;
   E.top.textContent = `${Math.round(fps)} к/с · кадр ${avg.toFixed(1)} мс · худший ${Math.round(P.max)} мс`; E.top.style.color = ok ? '#7dff9e' : fps >= target * 0.6 ? '#ffd34f' : '#ff7b7b';
   E.cpu.textContent = `скрипт ${jsA.toFixed(1)} мс = логика ${(jsA - drawA).toFixed(1)} + рисование ${drawA.toFixed(1)} · видеокарта ${gpuA === null ? 'нет данных' : gpuA.toFixed(1) + ' мс'}`;
   E.why.textContent = verdict;
-  E.scene.textContent = `${w} · графика «${(GFX[gfxMode()] || { name: 'из адреса' }).name}», ур. ${qLevel} · ${(c.width * c.height / 1e6).toFixed(1)} Мп (${c.width}×${c.height}) · эффекты ${fxOn ? (gtao && gtao.enabled ? 'все' : 'без затенения') : 'выкл'} · ${Math.round(P.calls / P.n)} вызовов, ${Math.round(P.tris / P.n / 1000)} тыс. треуг. · экран ${P.hz} Гц`;
+  E.scene.textContent = `${w} · графика «${(GFX[gfxMode()] || { name: 'из адреса' }).name}», ур. ${qLevel} · ${(c.width * c.height / 1e6).toFixed(1)} Мп (${c.width}×${c.height}) · эффекты ${fxOn ? (gtao && gtao.enabled ? 'все' : 'без затенения') : 'выкл'} · ${Math.round(P.calls / P.n)} вызовов, ${Math.round(P.tris / P.n / 1000)} тыс. треуг. · экран ${P.hz} Гц, рисуем ${FP.n > 1 ? 'каждый ' + FP.n + '-й кадр экрана: до ' + Math.round(cap) + ' к/с' + (FP.slow ? ' (открыто окно)' : '') : 'каждый кадр экрана'}${qScale < 1 && gfxMode() === 'auto' ? ' · авто: пиксели ×' + qScale : ''}`;
   E.log.textContent = P.log.length ? P.log.slice(-4).map(q => `${q.c} ${q.ms ? q.ms + ' мс — ' : ''}${q.why}`).join('\n') : 'просадок пока не было';
   const g = P.g, W = 476, H = 84, bw = W / 180; g.clearRect(0, 0, W, H); // каждый столбик — один кадр: зелёный до 18 мс, жёлтый до 34, красный дольше; шкала до 50 мс
   for (let i = 0; i < 180; i++) { const v = P.fr[(P.fi + i) % 180]; if (!v) continue; const h = Math.min(1, v / 50) * H; g.fillStyle = v <= 18.5 ? '#5ee08a' : v <= 34 ? '#ffd34f' : '#ff6b6b'; g.fillRect(i * bw, H - h, Math.max(1, bw - 0.6), h); }
@@ -6659,11 +6900,27 @@ function perfTick(raw, t0) {
   P.avg = avg; P.n = P.t = P.max = P.js = P.draw = P.gpu = P.gpuN = P.calls = P.tris = 0;
 }
 { const q = QS.get('perf'); let saved = null; try { saved = localStorage.getItem(PERF_KEY); } catch (e) { saved = null; } if (q === '0') perfShow(false); else if (q || saved) perfShow(true); }
-function frame() {
+// Нужен ли кадр сейчас. Браузер зовёт нас с частотой экрана; частоту экрана узнаём по самым коротким промежуткам между вызовами (долгие — это наши же медленные кадры).
+// Экран считаем не медленнее 60 Гц: если устройство не успевает, вызовы приходят через кадр экрана, и по ним одним «60 Гц, но не успеваем» не отличить от «экран 30 Гц».
+function framePace(ts) {
+  const P = FP, g = ts - P.prev; P.prev = ts;
+  if (g > 1 && g < 200) { P.gaps.push(g); if (P.gaps.length >= 40) { P.gaps.sort((a, b) => a - b); P.scr = Math.max(2, Math.min(17.5, P.gaps[4])); P.gaps.length = 0; const hz = 1000 / P.scr; P.hz = [50, 60, 75, 90, 100, 120, 144, 165, 240].reduce((a, b) => Math.abs(b - hz) < Math.abs(a - hz) ? b : a); } }
+  if (!P.on) { P.div = P.n = 1; P.slow = false; return false; }
+  P.div = gfxMode() === 'ultra' || QS.get('q') === 'high' ? 1 : Math.max(1, Math.floor(1000 / P.scr / 50 + 0.04)); // 120 Гц → каждый второй кадр экрана (60 в секунду), 144 → 72, 240 → 60; 75 и 90 Гц не делятся — рисуем как есть. «Ультра» — без ограничения
+  const m = !arcade.view && !!document.querySelector('.modal.show'); if (!m) P.mSince = 0; else if (!P.mSince) P.mSince = ts;
+  P.slow = m && ts - P.mSince > 600; // окно открыто дольше 0,6 с (фон уже размылся): комната за затемнением рисуется вдвое реже, игра при этом идёт с прежней скоростью
+  P.n = P.slow ? Math.max(P.div, Math.floor(33.4 / P.scr + 0.2)) : P.div;
+  if (ts - P.last < (P.n - 0.3) * P.scr) return true;
+  P.last = ts; return false;
+}
+function frame(ts) {
   requestAnimationFrame(frame);
-  const raw = clock.getDelta(), perfT0 = perfEl ? performance.now() : 0; qualityTick(raw);
+  if (framePace(ts === undefined ? performance.now() : ts)) return;
+  const raw = clock.getDelta(), perfT0 = performance.now(); if (FP.slow) QA.t = QA.n = QA.js = 0; else qualityTick(raw, FP.js);
   const dt = Math.min(raw, 0.1);
-  if (arcade.view) { arcade.view.frame(Math.min(dt, 0.05)); if (perfEl) perfTick(raw, perfT0); return; } // открыта мини-игра: комната на паузе, рисуем только игру
+  if (arcade.view) {
+    if (arcade.wait && (arcade.wait.v !== arcade.view || performance.now() - arcade.wait.t > 350 || shadersReady(arcade.wait.mats))) arcade.wait = null;
+    if (!arcade.wait) arcade.view.frame(Math.min(dt, 0.05)); FP.js = performance.now() - perfT0; if (perfEl) perfTick(raw, perfT0); return; } // открыта мини-игра: комната на паузе, рисуем только игру
   const gdt = dt * state.speed; // игровых минут
   tickGameTime(gdt);
   hamsters.forEach(h => h.update(dt, gdt));
@@ -6699,7 +6956,7 @@ function frame() {
   updateOccluders();
   room.userData.goalNet.opacity = camera.position.z > 12.2 && camera.position.y > 2.6 ? 0.22 : 1; // сетка ворот не заслоняет вид сверху-сзади
   room.userData.frontDecor.visible = camera.position.z < 13.8; room.userData.ceilLamp.visible = camera.position.y < 15.6;
-  updateLook(dt);
+  updateLook(dt); BT.tick++;
   // в режиме экономии (уровень 4 и дальше, там же карта теней вдвое меньше) тени обновляются через кадр: тень бегущего шара отстаёт на один кадр, зато в пропущенном кадре почти вдвое меньше вызовов отрисовки
   const holdShadow = qLevel >= 4 && (shadowTick++ & 1) === 1 && !!sun.shadow.map && !renderer.shadowMap.needsUpdate;
   if (holdShadow) renderer.shadowMap.autoUpdate = false;
@@ -6709,6 +6966,8 @@ function frame() {
   panelT += dt; if (panelT > 0.2) { panelT = 0; updatePanel(); }
   chipT += dt; if (chipT > 2) { chipT = 0; renderChips(); }
   saveT += dt; if (saveT > 5) { saveT = 0; save(); }
+  if (FP.slow && !plushThumbCache.done && !QS.get('det')) plushThumbStep(); // открыто окно, комната рисуется вдвое реже — в свободное время снимаем портреты игрушек для «Хваталки»
+  FP.js = performance.now() - perfT0;
   if (perfEl) perfTick(raw, perfT0);
 }
 let lastFit = 0;
@@ -6733,7 +6992,7 @@ offlineSummary(); dailyGift();
 ensureQuests(); renderQuests(); applyDecor();
 updateHud(true); renderGuide();
 updateLighting();
-applyQuality(gfxMode() === 'fast' ? 4 : 0); renderGfxBtn(); setTimeout(refreshProbe, 500);
+qRestore(); applyQuality(gfxMode() === 'fast' ? 4 : qAuto); renderGfxBtn(); setTimeout(refreshProbe, 500);
 renderPlush();
 $('#loading').remove();
 window.__gameStarted = true;
@@ -6745,7 +7004,7 @@ window.game = {
   state, hamsters, walk, toyObjs, cleanliness, camera, controls, renderer, scene,
   actFeed, actWater, actClean, actPet, actTreat, startWalk, endWalk, select, openShop,
   quest, ensureQuests, renderQuests, burst,
-  LV, sun, setFurLevel, get fxOn() { return fxOn; }, set fxOn(v) { fxOn = !!v && !!fx; }, get qLevel() { return qLevel; }, applyQuality, refreshProbe, get probeEnv() { return probeEnv; }, get gtao() { return gtao; }, get look() { return look; }, perfShow, perfReport, get perf() { return PF; },
+  LV, sun, setFurLevel, plushThumbs, plushThumbStep, get batch() { return BT; }, get fxOn() { return fxOn; }, set fxOn(v) { fxOn = !!v && !!fx; }, get qLevel() { return qLevel; }, get qScale() { return qScale; }, qRestore, qa: QA, pace: FP, applyQuality, refreshProbe, get probeEnv() { return probeEnv; }, get gtao() { return gtao; }, get look() { return look; }, perfShow, perfReport, get perf() { return PF; },
   ARCADE, ARCADE_GAMES, arcade, openArcade, closeArcade, ACCS, G3, arcadeStore, renderArcadeStars,
   setFp, walkJump, TRAMP, MISSIONS, RING_PTS, rings, mouse, vac, spawnBalloon, spawnPepper, updateMission, ball: ballGrp, toyBall, pins, SECRETS, ROOM, GOAL, TUBE, pushOut, updateRoomToys, resetToyBall,
   level, addXp, popup, closePopups, spawnTreasure, collectTreasure, treasures, grantWish, WISHES, checkAch, ACHS, BREEDS, guideEvent, buyHamster, giveAway, renderShop, offlineSummary,

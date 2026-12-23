@@ -6716,10 +6716,10 @@ let qLevel = 0, qAuto = 0, qSi = 0, qScale = 1;
 // «Авто» правит две ручки: долю плотности пикселей (QSC) и уровень. Пока упираемся в видеокарту — сначала убавляем пиксели (эффекты остаются), потом снимаем эффекты.
 const QSC = [1, 0.85, 0.72];
 let qManualT = -1e9; // когда игрок сам переключил графику — чтобы панель скорости не приписала это подстройке
-const QA = { t: 0, n: 0, js: 0, warm: 0, bad: 0, soft: 0, sfrom: null, sref: 0, good: 0, wait: 12, probe: 0, alt: false, back: [0, 0], ref: 0, from: [0, 0], ext: 0, moves: 0 };
+const QA = { t: 0, n: 0, js: 0, warm: 0, bad: 0, soft: 0, sfrom: null, sref: 0, good: 0, wait: 20, upT: -1e9, probe: 0, alt: false, back: [0, 0], ref: 0, from: [0, 0], ext: 0, moves: 0 };
 const GFX_KEY = 'hamsterCage3d_gfxAuto', gfxSig = () => screen.width + 'x' + screen.height + '@' + (devicePixelRatio || 1);
 // Частота кадров: на экране быстрее 60 Гц рисуем каждый второй-третий кадр экрана (около 60 в секунду), под открытым окном — около 30. Адрес с ?pace=0 — рисовать каждый кадр экрана.
-const FP = { on: QS.get('pace') !== '0', prev: 0, last: 0, gaps: [], scr: 1000 / 60, hz: 60, div: 1, n: 1, mSince: 0, slow: false, js: 0 };
+const FP = { on: QS.get('pace') !== '0', prev: 0, last: 0, gaps: [], scr: 1000 / 60, hz: 60, div: 1, n: 1, mSince: 0, mId: '', slow: false, js: 0 };
 const GFX = {
   auto:  { e: '✨', name: 'Авто', desc: 'подстраивается под устройство' },
   ultra: { e: '💎', name: 'Ультра', desc: 'максимум красоты, без упрощений' },
@@ -6754,11 +6754,15 @@ function applyQuality(l) {
 //  • ниже 80% цели: убавляем пиксели (две ступени), потом снимаем затенение углов; если кадр упирается в скрипт, а не в видеокарту, пиксели не помогут — их не трогаем;
 //  • ниже 58% цели два замера подряд: снимаем остальное по уровню; ниже 45% — решаем вдвое быстрее и шагаем через ступень;
 //  • 80–96% цели два замера (подёргивание: опаздывает каждый двадцатый кадр и чаще): убавляем только пиксели; не помогло — возвращаем и принимаем эту частоту за цель;
-//  • держится 97% цели — через 12 секунд пробуем шаг обратно; не удержался — возвращаемся и ждём вдвое дольше (до 10 минут), чтобы картинка не «мигала»;
+//  • держится 97% цели — через 20 секунд пробуем шаг обратно; не удержался — возвращаемся и ждём вчетверо дольше (до 10 минут), чтобы картинка не «мигала» и не дёргалась;
 //  • найденное запоминается для этого устройства: следующий запуск начинается с него, а не с долгого спуска.
-function qSet(l, si) { qAuto = Math.max(0, Math.min(6, l)); qSi = Math.max(0, Math.min(QSC.length - 1, si)); qScale = QSC[qSi]; applyQuality(qAuto); QA.moves++; QA.t = QA.n = QA.js = 0; QA.warm = Math.min(QA.warm, 2.4); try { localStorage.setItem(GFX_KEY, JSON.stringify({ l: qAuto, s: qSi, x: Math.round(QA.ext), k: gfxSig(), m: gfxMode() })); } catch (e) { /* хранилище недоступно — выбор просто не запомнится */ } }
+function qSet(l, si) { qAuto = Math.max(0, Math.min(6, l)); qSi = Math.max(0, Math.min(QSC.length - 1, si)); qScale = QSC[qSi]; applyQuality(qAuto); QA.moves++; QA.t = QA.n = QA.js = 0; QA.warm = Math.min(QA.warm, 2.4); try { localStorage.setItem(GFX_KEY, JSON.stringify({ l: qAuto, s: qSi, x: Math.round(QA.ext), k: gfxSig(), m: gfxMode(), w: Math.round(QA.wait) })); } catch (e) { /* хранилище недоступно — выбор просто не запомнится */ } }
+// Каждый шаг качества пересоздаёт буферы и сам стоит рывка, поэтому пробы «вернуть качество» быстро редеют: первая — через 20 секунд хороших кадров (вдруг был случайный тяжёлый момент);
+// проба не удержалась или вскоре после шага вверх снова пришлось шагать вниз — ждём вчетверо дольше (80 секунд, 5 минут, дальше по 10 минут); проба удержалась — вдвое меньше.
+// Срок запоминается вместе с найденным качеством, так что на устройстве, которое полную картинку не тянет, следующий запуск начнётся без проб.
+function qDown() { if (performance.now() - QA.upT < 90000) QA.wait = Math.min(600, QA.wait * 4); }
 function qPixels(si) { const s = qScale; qScale = QSC[si]; const pr = pixelRatioFor(qLevel); qScale = s; return Math.abs(pr - renderer.getPixelRatio()) > 0.02; } // изменит ли эта доля плотность (на уровнях 3+ и на большом окне она уже упирается в свой предел)
-function qRestore() { qAuto = qSi = 0; qScale = 1; QA.warm = QA.t = QA.n = QA.js = QA.bad = QA.soft = QA.good = QA.probe = 0; QA.sfrom = null; QA.wait = 12; QA.alt = false; QA.ref = QA.ext = 0; const m = gfxMode(); if (m !== 'auto' && m !== 'ultra') return; try { const v = JSON.parse(localStorage.getItem(GFX_KEY) || 'null'); if (v && v.k === gfxSig() && (v.m || 'auto') === m && v.l >= 0 && v.l <= 6 && v.s >= 0 && v.s < QSC.length) { qAuto = m === 'ultra' ? 0 : v.l | 0; qSi = v.s | 0; qScale = QSC[qSi]; QA.ext = v.x > 0 ? +v.x : 0; } } catch (e) { qAuto = qSi = 0; qScale = 1; } }
+function qRestore() { qAuto = qSi = 0; qScale = 1; QA.warm = QA.t = QA.n = QA.js = QA.bad = QA.soft = QA.good = QA.probe = 0; QA.sfrom = null; QA.wait = 20; QA.upT = -1e9; QA.alt = false; QA.ref = QA.ext = 0; const m = gfxMode(); if (m !== 'auto' && m !== 'ultra') return; try { const v = JSON.parse(localStorage.getItem(GFX_KEY) || 'null'); if (v && v.k === gfxSig() && (v.m || 'auto') === m && v.l >= 0 && v.l <= 6 && v.s >= 0 && v.s < QSC.length) { qAuto = m === 'ultra' ? 0 : v.l | 0; qSi = v.s | 0; qScale = QSC[qSi]; QA.ext = v.x > 0 ? +v.x : 0; QA.wait = Math.max(20, Math.min(qAuto > 0 ? 120 : 300, +v.w || 20)); } } catch (e) { qAuto = qSi = 0; qScale = 1; } }
 function qualityTick(raw, js) {
   if (PF.probe) return; // идёт проверка «что тормозит» из панели скорости: она сама временно меняет качество
   const ultra = gfxMode() === 'ultra'; if (gfxMode() !== 'auto' && !ultra) return; // «Ультра»: эффекты не трогаем никогда, но чёткость подстраиваем — иначе на большом экране кадр не укладывается в 1/60 с и картинка подёргивается
@@ -6766,26 +6770,26 @@ function qualityTick(raw, js) {
   QA.warm += raw; if (QA.warm < 3) return;
   QA.t += raw; QA.n++; QA.js += js;
   const goal = Math.min(60, 1000 / (FP.div * FP.scr), QA.ext || 60);
-  if (QA.t < 1.5 && !(QA.t >= 0.75 && QA.n / QA.t < goal * 0.45)) return;
+  if (QA.t < 1.5 && !(QA.t >= 0.75 && (QA.n / QA.t < goal * 0.45 || QA.probe > 0 && QA.n / QA.t < goal * 0.93))) return; // пробный шаг, который явно не держится, отменяем вдвое быстрее
   const sec = QA.t, fps = QA.n / sec, cpu = QA.js / QA.n > 550 / goal; QA.t = QA.n = QA.js = 0; // cpu — скрипт один съедает больше половины времени, отведённого на кадр: меньше пикселей тут не поможет
   if (QA.ext && fps > QA.ext * 1.4) { QA.ext = 0; return; } // внешнее ограничение частоты сняли (выключили энергосбережение) — снова целимся в полную
   if (fps >= goal * 0.8 && fps < goal * 0.97) {
     // Подёргивание: частота почти полная, но часть кадров не успевает к обновлению экрана. Эффекты тут ни при чём — помогает только чёткость.
     QA.good = 0; QA.bad = 0;
-    if (QA.probe > 0) { QA.probe = 0; QA.soft = 0; QA.wait = Math.min(600, QA.wait * 2); QA.alt = !QA.alt; qSet(QA.back[0], QA.back[1]); return; } // пробный шаг вверх дал подёргивание — возвращаемся
+    if (QA.probe > 0) { QA.probe = 0; QA.soft = 0; QA.wait = Math.min(600, QA.wait * 4); QA.alt = !QA.alt; qSet(QA.back[0], QA.back[1]); return; } // пробный шаг вверх дал подёргивание — возвращаемся
     if (fps >= goal * 0.96) return; // 96–97% — ни то ни сё: ничего не делаем и счёт не сбрасываем
     if (++QA.soft < 2) return; // один неудачный замер — не повод: ждём второго (опаздывает каждый двадцатый кадр и чаще)
     QA.soft = 0; if (cpu) return; // кадр упирается в скрипт — пиксели не помогут
     if (QA.sfrom && fps < QA.sref * 1.03) { QA.ext = fps * 1.02; const f = QA.sfrom; QA.sfrom = null; qSet(f[0], f[1]); return; } // чёткость убавили, два замера — частота та же: её держит экран (50 Гц) или система. Возвращаем, как было, и считаем эту частоту целью
-    if (qSi < QSC.length - 1 && qPixels(qSi + 1)) { if (!QA.sfrom) { QA.sfrom = [qAuto, qSi]; QA.sref = fps; } qSet(qAuto, qSi + 1); }
+    if (qSi < QSC.length - 1 && qPixels(qSi + 1)) { if (!QA.sfrom) { QA.sfrom = [qAuto, qSi]; QA.sref = fps; } qDown(); qSet(qAuto, qSi + 1); }
     return;
   }
   if (fps < goal * 0.8) {
     QA.good = 0; QA.bad++;
-    if (QA.probe > 0) { QA.probe = 0; QA.wait = Math.min(600, QA.wait * 2); QA.alt = !QA.alt; qSet(QA.back[0], QA.back[1]); return; } // пробный шаг вверх не удержался — возвращаемся
+    if (QA.probe > 0) { QA.probe = 0; QA.wait = Math.min(600, QA.wait * 4); QA.alt = !QA.alt; qSet(QA.back[0], QA.back[1]); return; } // пробный шаг вверх не удержался — возвращаемся
     const awful = fps < goal * 0.45;
     if (!QA.ref) { QA.ref = fps; QA.from = [qAuto, qSi]; }
-    if (!cpu && qSi < QSC.length - 1 && qPixels(qSi + 1)) { qSet(qAuto, awful ? QSC.length - 1 : qSi + 1); QA.bad = 0; return; }
+    if (!cpu && qSi < QSC.length - 1 && qPixels(qSi + 1)) { qDown(); qSet(qAuto, awful ? QSC.length - 1 : qSi + 1); QA.bad = 0; return; }
     if (ultra) return; // в «Ультре» дальше убавлять нечего: эффекты остаются
     if (qAuto >= 6) { // спустились до самого низа, а частота всё ещё не та: быстрее это устройство не может. Принимаем его частоту за цель — тогда «Авто» само поднимется до лучшей картинки, которая её держит;
       QA.ext = fps * 1.02; const none = QA.ref > 0 && fps < QA.ref * 1.12; QA.ref = 0; QA.bad = 0; if (none) qSet(QA.from[0], QA.from[1]); else qSet(qAuto, qSi); return; // а если спуск вообще ничего не дал — сразу возвращаем, как было
@@ -6794,14 +6798,14 @@ function qualityTick(raw, js) {
     // Портить картинку дальше бесполезно: возвращаем, как было, и считаем эту частоту целью, пока она не вырастет.
     if (!cpu && qAuto >= 1 && qAuto > QA.from[0] && qSi > QA.from[1] && fps < QA.ref * 1.12) { QA.ext = fps * 1.02; QA.ref = 0; QA.bad = 0; qSet(QA.from[0], QA.from[1]); return; }
     if (qAuto >= 1 && !(fps < goal * 0.58 && (QA.bad >= 2 || awful))) return; // постобработку, шерсть и тени трогаем, только когда всё заметно дёргается — и не по одному замеру
-    qSet(qAuto + (awful && qAuto >= 1 ? 2 : 1), qSi); QA.bad = 0;
+    qDown(); qSet(qAuto + (awful && qAuto >= 1 ? 2 : 1), qSi); QA.bad = 0;
   } else {
     QA.bad = 0; QA.ref = 0; QA.soft = 0; QA.sfrom = null;
-    if (QA.probe > 0 && --QA.probe === 0) QA.wait = 12; // пробный шаг удержался
+    if (QA.probe > 0 && --QA.probe === 0) QA.wait = Math.max(20, QA.wait / 2); // пробный шаг удержался: следующий можно пробовать раньше
     if (fps < goal * 0.97) { QA.good = 0; return; }
     QA.good += sec; if (QA.good < QA.wait) return;
     const canL = !ultra && qAuto > 0, canS = qSi > 0 && qPixels(qSi - 1); if (!canL && !canS) return;
-    QA.good = 0; QA.probe = 2; QA.back = [qAuto, qSi];
+    QA.good = 0; QA.probe = 2; QA.back = [qAuto, qSi]; QA.upT = performance.now();
     if (canL && !(QA.alt && canS)) qSet(qAuto - 1, qSi); else qSet(qAuto, qSi - 1); // обычно сначала возвращаем эффект; если прошлая проба не удалась — пробуем вернуть пиксели
   }
 }
@@ -6837,7 +6841,7 @@ let saveT = 0, panelT = 0, chipT = 0, shadowTick = 0;
 // что сейчас на экране, сколько в нём пикселей и предметов; журнал просадок с причиной. «Копировать отчёт» — то же текстом, по каждому экрану игры отдельно.
 const PERF_KEY = 'hamsterCage3d_perf';
 let perfEl = null;
-const PF = { fr: new Float32Array(180), fi: 0, n: 0, t: 0, max: 0, js: 0, draw: 0, gpu: 0, gpuN: 0, calls: 0, tris: 0, drawAcc: 0, pjs: 0, pdraw: 0, avg: 17, hz: 60, hzs: [], gaps: [], ui: 0, where: '', prev: '', whereT: -1e9, lvl: -1, mode: '', lvlT: -1e9, views: {}, log: [], late: 0, probe: null, note: '', noteT: -1e9, wrapped: false, el: null, g: null };
+const PF = { fr: new Float32Array(180), fi: 0, n: 0, t: 0, max: 0, js: 0, draw: 0, gpu: 0, gpuN: 0, calls: 0, tris: 0, drawAcc: 0, pjs: 0, pdraw: 0, avg: 17, hz: 60, hzs: [], gaps: [], ui: 0, where: '', prev: '', whereT: -1e9, lvl: -1, mode: '', lvlT: -1e9, views: {}, log: [], late: 0, fz: 0, t0: 0, s: null, sp: null, probe: null, note: '', noteT: -1e9, wrapped: false, el: null, g: null };
 function perfShow(on) {
   try { if (on) localStorage.setItem(PERF_KEY, '1'); else localStorage.removeItem(PERF_KEY); } catch (e) { /* хранилище недоступно — панель просто не запомнится */ }
   renderer.info.autoReset = !on;
@@ -6889,29 +6893,36 @@ function perfReport() {
   const P = PF, gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info'), c = renderer.domElement, f = (v, d = 1) => v.toFixed(d), row = q => `${q.c} ${q.ms ? q.ms + ' мс — ' : ''}${q.why}`;
   const L = [`Хомячья клетка — отчёт о скорости, ${new Date().toLocaleString('ru-RU')}`, `Браузер: ${navigator.userAgent}`, `Видеокарта: ${gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}`,
     `Окно ${innerWidth}×${innerHeight}, плотность экрана ${devicePixelRatio}, экран около ${FP.hz} Гц, рисуем ${FP.div > 1 ? 'каждый ' + FP.div + '-й его кадр (до ' + Math.round(1000 / (FP.div * FP.scr)) + ' к/с)' : 'каждый его кадр'}. Холст ${c.width}×${c.height} = ${f(c.width * c.height / 1e6)} Мп`,
-    `Графика: ${(GFX[gfxMode()] || { name: 'из адреса' }).name}, уровень ${qLevel}${gfxMode() === 'auto' || gfxMode() === 'ultra' ? ' (подстройка: пиксели ×' + qScale + ')' : ''}, эффекты ${fxOn ? 'вкл' : 'выкл'}. На кадр отведено ${f(FP.n * FP.scr)} мс`, '',
-    'По экранам (кадров/с · опоздавших кадров · из них дольше 34 мс · худший кадр · скрипт = логика + рисование · вызовов отрисовки · треугольников · сколько смотрели):'];
-  for (const [w, V] of Object.entries(P.views)) if (V.n > 30) L.push(`• ${w}: ${Math.round(V.n * 1000 / V.t)} к/с · ${f(V.late * 100 / V.n)}% · ${f(V.slow * 100 / V.n)}% · ${Math.round(V.worst)} мс · ${f(V.js / V.n)} = ${f(Math.max(0, V.js - V.draw) / V.n)} + ${f(Math.min(V.draw, V.js) / V.n)} мс · ${Math.round(V.calls / V.n)} · ${Math.round(V.tris / V.n / 1000)} тыс. · ${Math.round(V.t / 1000)} с`);
-  L.push('', 'Просадки и смены качества:', ...(P.log.length ? P.log.slice(-25).map(row) : ['не было']));
+    `Графика: ${(GFX[gfxMode()] || { name: 'из адреса' }).name}, уровень ${qLevel}${gfxMode() === 'auto' || gfxMode() === 'ultra' ? ' (подстройка: пиксели ×' + qScale + ')' : ''}, эффекты ${fxOn ? 'вкл' : 'выкл'}. На кадр отведено ${f(FP.div * FP.scr)} мс. Фризов (кадров дольше 50 мс) за сеанс: ${P.fz}`, '',
+    'По экранам (кадров/с · опоздавших кадров · фризов, то есть кадров дольше 50 мс · худший кадр · скрипт = логика + рисование · вызовов отрисовки · треугольников · сколько смотрели).', 'Под открытым окном комната нарочно рисуется около 30 раз в секунду — это отдельные строки:'];
+  for (const [w, V] of Object.entries(P.views)) if (V.n > 30) L.push(`• ${w}: ${Math.round(V.n * 1000 / V.t)} к/с · ${f(V.late * 100 / V.n)}% · фризов ${V.fz}${V.fz2 ? ` (${V.fz2} дольше 100 мс)` : ''} · ${Math.round(V.worst)} мс · ${f(V.js / V.n)} = ${f(Math.max(0, V.js - V.draw) / V.n)} + ${f(Math.min(V.draw, V.js) / V.n)} мс · ${Math.round(V.calls / V.n)} · ${Math.round(V.tris / V.n / 1000)} тыс. · ${Math.round(V.t / 1000)} с`);
+  L.push('', 'Просадки и смены качества:', ...(P.log.length ? P.log.slice(-50).map(row) : ['не было']));
   return L.join('\n');
 }
+const PERF_DLG = { shop: 'Магазин', quests: 'Задания', games: 'Игротека', popup: 'Сообщение', help: 'Справка' };
 function perfTick(raw, t0) {
   const P = PF, now = performance.now(), ms = raw * 1000, js = now - t0, draw = P.drawAcc, info = renderer.info.render, calls = info.calls, tris = info.triangles; P.drawAcc = 0; renderer.info.reset();
+  if (!P.t0) P.t0 = now;
+  const S = P.s || [0, 0, 0], Sp = P.sp || S, nw = [S[0] - Sp[0], S[1] - Sp[1], S[2] - Sp[2]]; P.sp = S; // сколько шейдеров, текстур и моделей создано за прошлый кадр и между кадрами: эта работа и удлинила кадр
   if (ms > 1500 || document.hidden) { P.pjs = js; P.pdraw = draw; return; } // вкладку сворачивали — такой «кадр» не считаем
   if (P.probe) perfProbeTick(raw, js, Math.min(60, 1000 / (FP.n * FP.scr)));
-  const view = arcade.view, w = view ? 'игра «' + ((ARCADE.find(a => a.id === arcade.open) || {}).name || arcade.open) + '»' : walk.on ? (walk.fp ? 'прогулка глазами хомяка' : 'прогулка') : 'комната';
+  const view = arcade.view, w0 = view ? 'игра «' + ((ARCADE.find(a => a.id === arcade.open) || {}).name || arcade.open) + '»' : walk.on ? (walk.fp ? 'прогулка глазами хомяка' : 'прогулка') : 'комната';
+  const w = FP.mId ? `${w0} под окном «${PERF_DLG[FP.mId] || FP.mId}»` : w0, real = !P.probe && now - P.noteT > 1500; // под открытым окном комната нарочно рисуется вдвое реже — считаем отдельно; длинные кадры самой проверки «Что тормозит?» не считаем
   const hhmmss = () => new Date().toTimeString().slice(0, 8);
   if (w !== P.where) { P.prev = P.where; P.where = w; P.whereT = now; }
   const mode = gfxMode(), adj = mode === 'auto' || mode === 'ultra', lv = qLevel + (adj ? 1 - qScale : 0), gname = m => '«' + (GFX[m] || { name: 'из адреса' }).name + '»';
   if (lv !== P.lvl || mode !== P.mode) { if (P.lvl >= 0) { const man = mode !== P.mode || now - qManualT < 1500; P.log.push({ c: hhmmss(), ms: 0, why: 'качество: ' + (mode !== P.mode ? gname(P.mode) + ' → ' + gname(mode) + ', ' : '') + `уровень ${Math.floor(P.lvl)} → ${qLevel}` + (adj ? `, пиксели ×${qScale}` : '') + (man ? ' (вручную)' : lv > P.lvl ? ` (подстройка: было ${Math.round(1000 / P.avg)} к/с)` : ' (подстройка: пробуем вернуть)') }); P.lvlT = now; } P.lvl = lv; P.mode = mode; }
-  if (ms > Math.max(50, P.avg * 2.5) && !P.probe && now - P.noteT > 1500) { // длинные кадры самой проверки «Что тормозит?» в журнал не пишем
-  // просадка: кадр вдвое-втрое дольше обычного. Долгая работа была в ПРОШЛОМ кадре — смотрим на его цифры
-    const why = now - P.whereT < 900 ? `переход: ${P.prev || 'запуск'} → ${w}` : now - P.lvlT < 900 ? 'смена качества' : P.pjs > ms * 0.5 ? (P.pdraw > P.pjs * 0.6 ? `скрипт: рисование ${Math.round(P.pdraw)} мс (новые текстуры или шейдеры)` : `скрипт: логика игры ${Math.round(P.pjs - P.pdraw)} мс`) : 'не скрипт игры: браузер, система или видеокарта';
-    P.log.push({ c: hhmmss(), ms: Math.round(ms), why: `${why} [${w}]` }); if (P.log.length > 40) P.log.shift();
+  if (ms > 50 && real) P.fz++;
+  if (ms > Math.max(50, P.avg * 2.5) && real) {
+    // просадка: кадр вдвое-втрое дольше обычного. Долгая работа была в ПРОШЛОМ кадре или между кадрами (обработка нажатия) — смотрим на их цифры
+    const made = nw[0] > 0 || nw[1] > 0 || nw[2] > 0, move = now - P.whereT < 900;
+    const part = P.pjs > ms * 0.5 ? (P.pdraw > P.pjs * 0.6 ? `рисование ${Math.round(P.pdraw)} мс` : `логика игры ${Math.round(P.pjs - P.pdraw)} мс`) : made ? 'работа между кадрами (нажатие, загрузка)' : 'вне скрипта игры: браузер, система или видеокарта';
+    const what = now - P.t0 < 3000 ? 'запуск игры' : move ? `переход: ${P.prev || 'запуск'} → ${w}` : now - P.lvlT < 900 ? 'смена качества' : 'посреди игры';
+    P.log.push({ c: hhmmss(), ms: Math.round(ms), why: `${what} — ${part}${made ? ` · новых шейдеров ${Math.max(0, nw[0])}, текстур ${Math.max(0, nw[1])}, моделей ${Math.max(0, nw[2])}` : ''}${move && now - P.t0 >= 3000 ? '' : ` [${w}]`}` }); if (P.log.length > 80) P.log.shift();
   }
   P.pjs = js; P.pdraw = draw;
-  const V = P.views[w] || (P.views[w] = { n: 0, t: 0, js: 0, draw: 0, slow: 0, late: 0, worst: 0, calls: 0, tris: 0 });
-  V.n++; V.t += ms; V.js += js; V.draw += draw; V.calls += calls; V.tris += tris; if (ms > 34) V.slow++; if (ms > V.worst) V.worst = ms;
+  const V = P.views[w] || (P.views[w] = { n: 0, t: 0, js: 0, draw: 0, fz: 0, fz2: 0, late: 0, worst: 0, calls: 0, tris: 0 });
+  V.n++; V.t += ms; V.js += js; V.draw += draw; V.calls += calls; V.tris += tris; if (ms > 50 && real) { V.fz++; if (ms > 100) V.fz2++; } if (ms > V.worst) V.worst = ms;
   if (ms > FP.n * FP.scr * 1.4) { V.late++; P.late++; } // кадр не успел к своему обновлению экрана: именно такие кадры видны как подёргивание
   P.fr[P.fi] = ms; P.fi = (P.fi + 1) % 180; P.gaps.push(ms); if (P.gaps.length > 90) P.gaps.shift();
   P.n++; P.t += ms; P.js += js; P.draw += draw; P.calls += calls; P.tris += tris; if (ms > P.max) P.max = ms;
@@ -6924,7 +6935,7 @@ function perfTick(raw, t0) {
   const verdict = P.probe ? '🔍 проверяю: ' + ['как есть', 'пикселей вдвое меньше', 'без эффектов'][P.probe.i] + '…' : now - P.noteT < 20000 ? P.note : ok ? '✅ плавно'
     : jsA > avg * 0.55 ? (drawA > jsA * 0.6 ? '🧮 тормозит процессор: рисуется слишком много предметов' : '🧮 тормозит процессор: логика игры') : '🎮 скрипт свободен: не успевает видеокарта или мешает что-то снаружи. Нажми «Что тормозит?»';
   const c = renderer.domElement, E = P.el;
-  E.top.textContent = `${Math.round(fps)} к/с · опоздало ${Math.round(P.late * 100 / P.n)}% · худший ${Math.round(P.max)} мс`; E.top.style.color = ok ? '#7dff9e' : fps >= target * 0.6 ? '#ffd34f' : '#ff7b7b';
+  E.top.textContent = `${Math.round(fps)} к/с · опоздало ${Math.round(P.late * 100 / P.n)}% · худший ${Math.round(P.max)} мс · фризов ${P.fz}`; E.top.style.color = ok ? '#7dff9e' : fps >= target * 0.6 ? '#ffd34f' : '#ff7b7b';
   E.cpu.textContent = `скрипт ${jsA.toFixed(1)} мс = логика ${(jsA - drawA).toFixed(1)} + рисование ${drawA.toFixed(1)} (на кадр отведено ${budget.toFixed(1)} мс)`;
   E.why.textContent = verdict;
   E.scene.textContent = `${w} · графика «${(GFX[gfxMode()] || { name: 'из адреса' }).name}», ур. ${qLevel} · ${(c.width * c.height / 1e6).toFixed(1)} Мп (${c.width}×${c.height}) · эффекты ${fxOn ? (gtao && gtao.enabled ? 'все' : 'без затенения') : 'выкл'} · ${Math.round(P.calls / P.n)} вызовов, ${Math.round(P.tris / P.n / 1000)} тыс. треуг. · экран ${P.hz} Гц, рисуем ${FP.n > 1 ? 'каждый ' + FP.n + '-й кадр экрана: до ' + Math.round(cap) + ' к/с' + (FP.slow ? ' (открыто окно)' : '') : 'каждый кадр экрана'}${qScale < 1 && adj ? ' · подстройка: пиксели ×' + qScale : ''}`;
@@ -6939,10 +6950,11 @@ function perfTick(raw, t0) {
 // Экран считаем не медленнее 60 Гц: если устройство не успевает, вызовы приходят через кадр экрана, и по ним одним «60 Гц, но не успеваем» не отличить от «экран 30 Гц».
 function framePace(ts) {
   const P = FP, g = ts - P.prev; P.prev = ts;
+  if (perfEl) { const I = renderer.info; PF.s = [(I.programs || []).length, I.memory.textures, I.memory.geometries]; } // панель скорости: сколько шейдеров, текстур и моделей было к началу кадра
   if (g > 1 && g < 200) { P.gaps.push(g); if (P.gaps.length >= 40) { P.gaps.sort((a, b) => a - b); P.scr = Math.max(2, Math.min(17.5, P.gaps[4])); P.gaps.length = 0; const hz = 1000 / P.scr; P.hz = [50, 60, 75, 90, 100, 120, 144, 165, 240].reduce((a, b) => Math.abs(b - hz) < Math.abs(a - hz) ? b : a); } }
   if (!P.on) { P.div = P.n = 1; P.slow = false; return false; }
   P.div = gfxMode() === 'ultra' || QS.get('q') === 'high' ? 1 : Math.max(1, Math.floor(1000 / P.scr / 50 + 0.04)); // 120 Гц → каждый второй кадр экрана (60 в секунду), 144 → 72, 240 → 60; 75 и 90 Гц не делятся — рисуем как есть. «Ультра» — без ограничения
-  const m = !arcade.view && !!document.querySelector('.modal.show'); if (!m) P.mSince = 0; else if (!P.mSince) P.mSince = ts;
+  const mEl = arcade.view ? null : document.querySelector('.modal.show'), m = !!mEl; P.mId = m ? mEl.id : ''; if (!m) P.mSince = 0; else if (!P.mSince) P.mSince = ts;
   P.slow = m && ts - P.mSince > 600; // окно открыто дольше 0,6 с (фон уже размылся): комната за затемнением рисуется вдвое реже, игра при этом идёт с прежней скоростью
   P.n = P.slow ? Math.max(P.div, Math.floor(33.4 / P.scr + 0.2)) : P.div;
   if (ts - P.last < (P.n - 0.3) * P.scr) return true;

@@ -388,3 +388,59 @@ The originals are kept unchanged outside the served folder, in `assets_src/orig/
 Totals are in the last line of this section and are rewritten by `tools/lk_assets.py` together with the byte sizes in the game's table of files.
 
 Race skies total: 5 files per set; **high 501 KB, phone 128 KB** (budget per game: 5 MB and 1.5 MB).
+
+## Drift worlds (game files of the drift game, rows `dr_*`)
+
+Models, table surfaces and blurred room panoramas for the four home tracks. All are from Poly Haven, licence **CC0 1.0** (https://polyhaven.com/license), downloaded without an account as the 1k originals (panoramas: tonemapped JPG). Models were simplified and packed with meshopt, their textures and the surfaces converted to KTX2 (ETC1S); panoramas were blurred, colour graded and saved as WebP. Without these files the game draws its own things and backdrops in code.
+
+| Game files | World | Asset | Source page | Author(s) |
+|---|---|---|---|---|
+| `models/dr_croissant.glb` | kitchen | Croissant | https://polyhaven.com/a/croissant | Greg Zaal, Dario Barresi |
+| `models/dr_strawberry_chocolate_cake.glb` | kitchen | Strawberry Chocolate Cake | https://polyhaven.com/a/strawberry_chocolate_cake | Kuutti Siitonen |
+| `models/dr_lemon.glb` | kitchen | Lemon | https://polyhaven.com/a/lemon | Kuutti Siitonen |
+| `models/dr_jug.glb` | kitchen | Jug 01 | https://polyhaven.com/a/jug_01 | Kuutti Siitonen |
+| `models/dr_wooden_spoon.glb` | kitchen | Wooden Spoon | https://polyhaven.com/a/wooden_spoon | Ronnie Barter |
+| `models/dr_food_apple.glb` | kitchen | Food Apple 01 | https://polyhaven.com/a/food_apple_01 | Oliver Harries |
+| `models/dr_stationery_supplies.glb` | desk | Stationery Supplies | https://polyhaven.com/a/stationery_supplies | Mateusz Sadek |
+| `models/dr_vintage_stapler.glb` | desk | Vintage Stapler | https://polyhaven.com/a/vintage_stapler | Mateusz Sadek |
+| `models/dr_measuring_tape.glb` | workbench | Measuring Tape 01 | https://polyhaven.com/a/measuring_tape_01 | Kuutti Siitonen |
+| `models/dr_pliers.glb` | workbench | Pliers | https://polyhaven.com/a/pliers | PierreB3D |
+| `models/dr_combination_wrench.glb` | workbench | Combination Wrench | https://polyhaven.com/a/combination_wrench | BKS |
+| `models/dr_screwdriver.glb` | workbench | Screwdriver | https://polyhaven.com/a/screwdriver | PierreB3D |
+| `models/dr_drill.glb` | workbench | Drill 01 | https://polyhaven.com/a/Drill_01 | Fernando Quinn |
+| `models/dr_small_oil_can.glb` | workbench | Small Oil Can 01 | https://polyhaven.com/a/small_oil_can_01 | Raven van de Werken |
+| `models/dr_spray_paint_bottles.glb` | workbench | Spray Paint Bottles 02 | https://polyhaven.com/a/spray_paint_bottles_02 | Riley Queen |
+| `models/dr_wooden_hammer.glb` | workbench | Wooden Hammer 01 | https://polyhaven.com/a/wooden_hammer_01 | James Ray Cock |
+| `models/dr_gamepad.glb` | living room | Gamepad | https://polyhaven.com/a/gamepad | Josh Dean |
+| `tex/dr_oak/*` | kitchen | Oak Veneer 01 | https://polyhaven.com/a/oak_veneer_01 | Jenelle van Heerden |
+| `tex/dr_maple/*` | desk | White Maple Veneer | https://polyhaven.com/a/white_maple_veneer | Jenelle van Heerden |
+| `tex/dr_osb/*` | workbench | Oriented Strand Board | https://polyhaven.com/a/oriented_strand_board | Dimitrios Savva |
+| `drift/room_kitchen.webp` | kitchen | Kiara Interior | https://polyhaven.com/a/kiara_interior | Greg Zaal |
+| `drift/room_desk.webp` | desk | Relax Inn Seaview Suite | https://polyhaven.com/a/relax_inn_seaview_suite | Dario Barresi, Jenelle van Heerden |
+| `drift/room_garage.webp` | workbench | Carpentry Shop 02 | https://polyhaven.com/a/carpentry_shop_02 | Greg Zaal |
+| `drift/room_night.webp` | living room | Christmas Photo Studio 03 | https://polyhaven.com/a/christmas_photo_studio_03 | Sergej Majboroda |
+
+Drift total: **high 4590033 bytes (4.38 MB), phone 1463908 bytes (1.40 MB)**; byte sizes of each file are in the game's table of files (rows `dr_*`).
+
+## Sounds (`assets/snd/pack.mp3`)
+
+One file, 500 967 bytes, 62.6 s, mono, 44.1 kHz, 72 kbit/s MP3 without metadata. It is fetched after the picture, only over HTTP; from disk, with `?assets=0` or when the file is missing the game synthesises the same sounds. Everything else the player hears (all other effects, every instrument and all the music) is synthesised by the code in the `SOUND` region and is original; no melody is taken from anywhere.
+
+Licence of every recording: **CC0 1.0 / public domain dedication**, read in the licence field of the item itself on the day of download (archive.org: `licenseurl` = `http://creativecommons.org/publicdomain/zero/1.0/`; Wikimedia Commons: licence `CC0`). No account was used. Sites whose rules refuse automated agents (Freesound, BigSoundBank, OpenGameArt, Kenney) were not used.
+
+| Slices in the pack | Original file | Source page | Author | Heard as |
+|---|---|---|---|---|
+| `bird` (4) | `merla.mp3`, a blackbird | https://archive.org/details/merla | Albert Murillo | birds outside the window by day |
+| `serin` (2) | `gafarro.mp3`, a serin | https://archive.org/details/gafarro | Albert Murillo | birds outside the window by day |
+| `L:cricket` | `grillos.flac` | https://archive.org/details/grillos-capilla-sant-jordi | Albert Murillo | evening and night |
+| `cheer`, `L:crowd` | `aplausos.flac`, applause from balconies | https://archive.org/details/aplausosparalasanidad | Albert Murillo | `cheer`, loop `crowd` |
+| `tick` (2) | `tictacrelojes.flac`, a watch | https://archive.org/details/tictacrelojes | Albert Murillo | wall clock at night |
+| `L:rain` | `GotasParaguas.flac`, drops on an umbrella | https://archive.org/details/GotasParaguas | Albert Murillo | loop `rain` |
+| `rustle` (6), `step` (6) | `pages01.wav`, paper | https://archive.org/details/Djt003-Graphite412FoleyAndProductionTools2 | graphite412 | digging, steps on bedding |
+| `nibble` (4) | `crunch01.wav`, `scrape01.wav` | same page | graphite412 | eating |
+| `wood` (5), `knock` | `taps01.wav`, `taps02.wav`, `knock01.wav` | same page | graphite412 | `click`, `pin`, `toyfall`, `door` |
+| `bite` (3) | `snow.wav`, steps on snow | https://archive.org/details/Djt002-Graphite412FoleyAndProductionTools | graphite412 | `crunch` |
+| `L:water` | `trickle.wav` | https://commons.wikimedia.org/wiki/File:363120_fractalstudios_water-trickle.wav | FractalStudios | loop `water` in games |
+| `drip` (4) | `bubbling.opus` | https://commons.wikimedia.org/wiki/File:Toberbreedia_water_bubbling.opus | A.-K. D. | drinking |
+
+Changes: cut, high- and low-pass filtered, faded, levelled; loud single drops in the four loops are softened. Exact times and filters are the table `CUTS` in `tools/snd_pack.js`, which builds the file: `node tools/snd_pack.js snd_src hamsters/assets/snd/pack.mp3`. It prints the table `SND_PACK` for `index.html`: after any change of the cuts paste it there. The 20 ms 2 kHz tone at 0.1 s is a mark: the game finds it to cancel the delay that each browser's MP3 decoder adds. The originals (144 MB) are not served; they are in `snd_src/` of the sound sandbox (`agents/v14/sound/`).

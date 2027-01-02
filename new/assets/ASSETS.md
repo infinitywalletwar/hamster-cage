@@ -444,3 +444,28 @@ Licence of every recording: **CC0 1.0 / public domain dedication**, read in the 
 | `drip` (4) | `bubbling.opus` | https://commons.wikimedia.org/wiki/File:Toberbreedia_water_bubbling.opus | A.-K. D. | drinking |
 
 Changes: cut, high- and low-pass filtered, faded, levelled; loud single drops in the four loops are softened. Exact times and filters are the table `CUTS` in `tools/snd_pack.js`, which builds the file: `node tools/snd_pack.js snd_src hamsters/assets/snd/pack.mp3`. It prints the table `SND_PACK` for `index.html`: after any change of the cuts paste it there. The 20 ms 2 kHz tone at 0.1 s is a mark: the game finds it to cancel the delay that each browser's MP3 decoder adds. The originals (144 MB) are not served; they are in `snd_src/` of the sound sandbox (`agents/v14/sound/`).
+
+## Drift: bathroom, snowy yard, garden picnic
+
+All from Poly Haven, licence **CC0 1.0** (https://polyhaven.com/license). Same processing as the other drift files: smaller textures, simplified geometry, compressed.
+
+| File (in `high/` and `phone/`) | World | Original | Source page | Author |
+|---|---|---|---|---|
+| `models/dr_lambis_shell.glb` | bath | Lambis Shell | https://polyhaven.com/a/lambis_shell | Kuutti Siitonen |
+| `models/dr_wooden_lantern.glb` | snow | Wooden Lantern 01 | https://polyhaven.com/a/wooden_lantern_01 | James Ray Cock |
+| `models/dr_tree_stump.glb` | snow | Tree Stump 01 | https://polyhaven.com/a/tree_stump_01 | Rob Tuytel |
+| `models/dr_modified_thermos.glb` | snow | Modified Thermos | https://polyhaven.com/a/modified_thermos | Alex Weber |
+| `models/dr_garden_gnome.glb` | garden | Garden Gnome | https://polyhaven.com/a/garden_gnome | Bhargav Kubal |
+| `models/dr_watering_can_metal.glb` | garden | Watering Can Metal 01 | https://polyhaven.com/a/watering_can_metal_01 | Charles Nderitu |
+| `models/dr_planter_pot_clay.glb` | garden | Planter Pot Clay | https://polyhaven.com/a/planter_pot_clay | Amal Kumar |
+| `tex/dr_terry/*` | bath | Terry Cloth | https://polyhaven.com/a/terry_cloth | colormass, Rico Cilliers |
+| `tex/dr_snow/*` | snow | Snow 02 | https://polyhaven.com/a/snow_02 | Rob Tuytel |
+| `tex/dr_grass/*` | garden | Leafy Grass (recoloured) | https://polyhaven.com/a/leafy_grass | Charlotte Baglioni |
+| `drift/room_bath.webp` | bath | Bathroom (dark towels recoloured) | https://polyhaven.com/a/bathroom | Greg Zaal |
+| `drift/room_snow.webp` | snow | Snowy Forest Path 01 | https://polyhaven.com/a/snowy_forest_path_01 | Oliksiy Yakovlyev |
+| `drift/room_garden.webp` | garden | Symmetrical Garden 02 | https://polyhaven.com/a/symmetrical_garden_02 | Dimitrios Savva, Jarod Guest |
+
+Total: **high 1975779 bytes (1.88 MB), phone 649812 bytes (0.62 MB)**. Everything else in these worlds (ducks, snowman, mittens, birds, mushrooms, grass, ladybirds, tiles, towels) is drawn by the code and original.
+
+## Картинки миров дрифта — `phone/drift/t_<id трассы>.webp`
+Свои: кадры этой же игры, снятые сверху программой `tools/drift_pics.js` (720×540, WebP). Чужого сверх того, что уже перечислено выше, в них нет. Новая трасса или мир поменялся — запустить программу ещё раз, список в игре (`ME_PICS`) она впишет сама.
